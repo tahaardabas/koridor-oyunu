@@ -1,0 +1,2444 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1b2420">
+<title>Koridor</title>
+<style>
+:root{
+  --table:#1b2420; --table-2:#151c19; --panel:#212b26; --panel-2:#27332d; --line:#33423a; --line-2:#42544a;
+  --ink:#e8ede8; --ink-2:#bccac1; --muted:#8fa197;
+  --p0:#e8b04a; --p0-soft:rgba(232,176,74,.16); --p1:#6fb3e0; --p1-soft:rgba(111,179,224,.16);
+  --ok:#5bd38a; --bad:#ef6a5b;
+  --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,"URW Palladio L",Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{background:var(--table-2)}
+html,body{margin:0}
+body{
+  min-height:100vh;
+  background:radial-gradient(1100px 640px at 50% -8%,#26332c 0%,var(--table) 55%,var(--table-2) 100%) no-repeat,var(--table-2);
+  color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;
+}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+[hidden]{display:none !important}
+h1,h2,h3{margin:0;font-weight:600}
+.muted{color:var(--muted)}
+kbd{display:inline-block;min-width:1.6em;padding:0 .4em;border:1px solid var(--line-2);border-bottom-width:2px;border-radius:5px;background:var(--panel-2);font:600 12px/1.6 var(--sans);text-align:center;color:var(--ink)}
+
+/* ---------- header ---------- */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line);background:rgba(23,31,27,.82);backdrop-filter:blur(8px)}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:22px;letter-spacing:.01em}
+.brand svg{width:28px;height:28px;flex:none}
+.top-actions{display:flex;align-items:center;gap:8px;min-width:0}
+#user-slot{display:flex;align-items:center;gap:6px;min-width:0}
+.me{display:flex;align-items:center;gap:8px;padding:3px 10px 3px 4px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);min-width:0}
+.me-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+
+/* ---------- buttons ---------- */
+.btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line-2);background:var(--panel-2);padding:8px 14px;border-radius:8px;cursor:pointer;line-height:1.2;transition:background .15s,border-color .15s,color .15s;white-space:nowrap}
+.btn:hover{background:#30403a;border-color:#56695e}
+.btn.primary{background:var(--p0);border-color:var(--p0);color:#2b1d05;font-weight:650}
+.btn.primary:hover{background:#f2be5e;border-color:#f2be5e}
+.btn.quiet{background:transparent;border-color:transparent;color:var(--ink-2)}
+.btn.quiet:hover{background:var(--panel-2);color:var(--ink)}
+.btn.danger{background:transparent;border-color:rgba(239,106,91,.55);color:#f4a196}
+.btn.danger:hover{background:rgba(239,106,91,.14)}
+.btn.big{width:100%;padding:12px 18px;font-size:16px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn svg{width:17px;height:17px;flex:none}
+.icon-btn{width:36px;height:36px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line-2);background:var(--panel-2);cursor:pointer;flex:none}
+.icon-btn:hover{background:#30403a}
+.icon-btn svg{width:18px;height:18px}
+
+.avatar{--h:30;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;flex:none;background:hsl(var(--h) 32% 36%);color:#fff;font-weight:650;font-size:15px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+.avatar.sm{width:26px;height:26px;font-size:12px}
+.pawn-ico{display:inline-block;width:14px;height:14px;border-radius:50%;flex:none;vertical-align:-2px}
+.pawn-ico.p0{background:radial-gradient(circle at 35% 30%,#fff6 0 18%,transparent 40%),var(--p0)}
+.pawn-ico.p1{background:radial-gradient(circle at 35% 30%,#fff6 0 18%,transparent 40%),var(--p1)}
+.pawn-ico.sm{width:11px;height:11px;margin-right:6px;vertical-align:0}
+.pawn-ico.big{width:58px;height:58px;box-shadow:0 4px 0 rgba(0,0,0,.35),0 10px 22px rgba(0,0,0,.4)}
+
+/* ---------- board (shared by game + mini boards) ---------- */
+.board-frame,.mini-frame{position:relative;width:100%;aspect-ratio:1;padding:5.2%;border-radius:14px;
+  background:linear-gradient(135deg,#59391f 0%,#462c18 45%,#3a2414 100%);
+  box-shadow:inset 0 1px 0 rgba(255,230,190,.12),inset 0 -3px 0 rgba(0,0,0,.35),0 18px 40px rgba(0,0,0,.45),0 2px 0 #23150b}
+.mini-frame{padding:7%;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,230,190,.12),0 6px 16px rgba(0,0,0,.4)}
+.grid{position:relative;width:100%;height:100%;background:#2b190d;border-radius:6px;user-select:none;-webkit-user-select:none;touch-action:manipulation;--pc:var(--p0);--fc:var(--p0)}
+.grid.wallmode{cursor:crosshair}
+.cell{position:absolute;border-radius:12%;
+  background:repeating-linear-gradient(100deg,rgba(60,30,10,.06) 0 2px,transparent 2px 7px),linear-gradient(160deg,#97683f,#7d5331);
+  box-shadow:inset 0 1px 0 rgba(255,232,196,.2),inset 0 -2px 3px rgba(0,0,0,.25)}
+.cell.goal0{box-shadow:inset 0 0 0 300px rgba(232,176,74,.13),inset 0 1px 0 rgba(255,232,196,.2),inset 0 -2px 3px rgba(0,0,0,.25)}
+.cell.goal1{box-shadow:inset 0 0 0 300px rgba(111,179,224,.12),inset 0 1px 0 rgba(255,232,196,.2),inset 0 -2px 3px rgba(0,0,0,.25)}
+.cell.tgt{cursor:pointer}
+.cell.tgt::after{content:"";position:absolute;inset:33%;border-radius:50%;background:var(--pc);opacity:.85;box-shadow:0 0 0 4px rgba(0,0,0,.18);transition:inset .12s}
+.cell.tgt:hover::after{inset:25%}
+.grid.wallmode .cell.tgt::after{display:none}
+.cell.from::before{content:"";position:absolute;inset:20%;border-radius:50%;border:2px dashed var(--fc);opacity:.45}
+.layer{position:absolute;inset:0;pointer-events:none}
+.wall{position:absolute;z-index:4;border-radius:3px;background:linear-gradient(180deg,#f7ebd2,#dbc69c);box-shadow:0 2px 0 #9f8659,0 4px 8px rgba(0,0,0,.45)}
+.wall.v{background:linear-gradient(90deg,#f7ebd2,#dbc69c)}
+.wall::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--oc,transparent);opacity:.9}
+.wall.last{box-shadow:0 0 0 2px rgba(255,255,255,.5),0 2px 0 #9f8659,0 4px 12px rgba(0,0,0,.5)}
+.wall.drop{animation:drop .28s cubic-bezier(.2,.9,.3,1.25)}
+@keyframes drop{from{transform:scale(1.35);opacity:0}to{transform:none;opacity:1}}
+.ghost{position:absolute;z-index:6;border-radius:3px;pointer-events:none}
+.ghost[hidden]{display:none}
+.ghost.ok{background:rgba(91,211,138,.82);box-shadow:0 0 0 2px rgba(91,211,138,.35),0 0 16px rgba(91,211,138,.5)}
+.ghost.bad{background:rgba(239,106,91,.78);box-shadow:0 0 0 2px rgba(239,106,91,.3)}
+.pawn{position:absolute;z-index:5;border-radius:50%;pointer-events:none;
+  transition:left .28s cubic-bezier(.3,.7,.3,1),top .28s cubic-bezier(.3,.7,.3,1);
+  background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.78) 0 7%,rgba(255,255,255,0) 30%),radial-gradient(circle at 50% 58%,var(--c1) 0%,var(--c2) 80%);
+  box-shadow:0 3px 0 var(--c3),0 6px 10px rgba(0,0,0,.5),inset 0 -3px 5px rgba(0,0,0,.22)}
+.pawn.p0{--c1:#f7c867;--c2:#d6912a;--c3:#8a5a13}
+.pawn.p1{--c1:#95cef0;--c2:#4a95c8;--c3:#21557a}
+.pawn.active::after{content:"";position:absolute;inset:-16%;border-radius:50%;border:2px solid var(--c1);opacity:.55}
+.pdot{position:absolute;z-index:2;border-radius:50%;border:2px solid;opacity:.9}
+.pdot.p0{border-color:var(--p0)} .pdot.p1{border-color:var(--p1)}
+.lbl{position:absolute;font-size:calc(var(--bs,560px) * .021);color:rgba(241,228,198,.55);font-weight:600;line-height:1;pointer-events:none}
+.lbl.x{top:calc(100% + 1.6%);transform:translateX(-50%)}
+.lbl.y{left:-3.3%;transform:translate(-50%,-50%)}
+
+/* ---------- login ---------- */
+.login{max-width:1060px;margin:0 auto;padding:56px 24px 48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,430px);gap:64px;align-items:center}
+.login-art{width:100%;max-width:470px;justify-self:center;transform:rotate(-5deg)}
+.login-art .grid{--bs:470px}
+.display{font-family:var(--serif);font-size:clamp(48px,7vw,76px);line-height:1;letter-spacing:-.015em;margin-bottom:14px}
+.lede{font-size:18px;line-height:1.55;color:var(--ink-2);margin:0 0 28px;max-width:34ch}
+.login-form label{display:block;font-weight:600;margin-bottom:6px}
+.input-row{display:flex;gap:8px}
+input[type=text],input:not([type]){width:100%;min-width:0;padding:10px 12px;border-radius:8px;border:1px solid var(--line-2);background:#18211d;outline:none;transition:border-color .15s}
+input:not([type]):focus,input[type=text]:focus{border-color:var(--p0)}
+.hint{margin:8px 0 0;color:var(--muted);font-size:14px}
+.hint.bad{color:#f4a196}
+.saved{margin-top:32px}
+.h-small{font-family:var(--serif);font-size:19px;margin-bottom:10px}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:300px;overflow:auto}
+.pitem{display:flex;align-items:center;gap:4px}
+.pchip{flex:1;display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;text-align:left;min-width:0}
+.pchip:hover{border-color:var(--line-2);background:var(--panel-2)}
+.pc-text{display:flex;flex-direction:column;min-width:0}
+.pc-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-meta{font-size:13px;color:var(--muted)}
+.pdel{width:34px;height:34px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font-size:20px;line-height:1}
+.pdel:hover{color:#f4a196;border-color:var(--line)}
+.empty{color:var(--muted);margin:0}
+
+/* ---------- lobby ---------- */
+.lobby{max-width:1140px;margin:0 auto;padding:36px 24px 48px}
+.lobby-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:28px}
+.display-sm{font-family:var(--serif);font-size:clamp(32px,4.4vw,44px);line-height:1.08;letter-spacing:-.01em;margin-bottom:6px}
+.mystats{display:flex;gap:28px;margin:0}
+.mystats div{display:flex;flex-direction:column-reverse}
+.mystats dt{font-size:13px;color:var(--muted)}
+.mystats dd{margin:0;font-family:var(--serif);font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.lobby-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:start}
+.modes{display:grid;gap:16px;min-width:0}
+.leader{min-width:0}
+.mode{padding:22px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.mode h2,.leader h2{font-family:var(--serif);font-size:23px;margin-bottom:6px}
+.mode > p{margin:0 0 16px}
+.levels{display:grid;gap:8px;margin:14px 0 16px}
+.level{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:#1c2521;cursor:pointer;text-align:left}
+.level:hover{border-color:var(--line-2)}
+.level.on{border-color:var(--p0);background:linear-gradient(90deg,var(--p0-soft),transparent 80%)}
+.pips{display:grid;grid-template-columns:repeat(2,7px);gap:3px}
+.pips i{width:7px;height:7px;border-radius:2px;background:#3b4a42}
+.pips i.f{background:var(--p0)}
+.lv-text{display:flex;flex-direction:column;min-width:0}
+.lv-name{font-weight:650}
+.lv-desc{font-size:13px;color:var(--muted);line-height:1.4}
+.lv-wins{text-align:right;font-family:var(--serif);font-size:20px;line-height:1;font-variant-numeric:tabular-nums}
+.lv-wins small{display:block;font-family:var(--sans);font-size:11px;color:var(--muted);margin-top:3px}
+.first-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.seg{display:inline-flex;padding:3px;border-radius:9px;background:#18211d;border:1px solid var(--line)}
+.seg button{appearance:none;border:0;background:transparent;padding:6px 14px;border-radius:7px;cursor:pointer;color:var(--ink-2)}
+.seg button.on{background:var(--panel-2);color:var(--ink);box-shadow:0 1px 0 rgba(255,255,255,.06),0 0 0 1px var(--line-2)}
+.seg button[disabled]{opacity:.4;cursor:not-allowed}
+.leader{padding:22px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.table-wrap{overflow-x:auto;margin:10px -6px 0}
+table.lb{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+.lb th,.lb td{padding:8px 6px;text-align:center;white-space:nowrap}
+.lb thead th{font-weight:600;color:var(--muted);font-size:12.5px;border-bottom:1px solid var(--line)}
+.lb thead tr.grp th{border-bottom:0;padding-bottom:0}
+.lb thead th.l,.lb td.l{text-align:left}
+.lb tbody tr{border-bottom:1px solid rgba(51,66,58,.6)}
+.lb tbody tr:last-child{border-bottom:0}
+.lb tr.mine td{background:var(--p0-soft)}
+.lb .rank{color:var(--muted);width:28px}
+.lb .who{display:flex;align-items:center;gap:8px;max-width:170px}
+.lb .who span:last-child{overflow:hidden;text-overflow:ellipsis}
+.lb .rate{font-weight:650}
+.lb .botcol{color:var(--ink-2)}
+.lb .sep{border-left:1px solid var(--line)}
+
+/* ---------- game ---------- */
+.game{--bs:clamp(300px,min(calc(100vh - 232px),calc(100vw - 420px)),660px);display:grid;grid-template-columns:var(--bs) minmax(260px,320px);gap:24px;justify-content:center;align-items:start;padding:16px 20px 28px}
+.board-col{display:flex;flex-direction:column;gap:10px;width:var(--bs)}
+.pcard{--c:var(--p0);--soft:var(--p0-soft);display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:12px;padding:9px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);transition:border-color .2s,background .2s;min-height:58px}
+.pcard[data-p="1"]{--c:var(--p1);--soft:var(--p1-soft)}
+.pcard.active{border-color:var(--c);background:linear-gradient(90deg,var(--soft),var(--panel) 70%)}
+.pcard .pawn-ico{width:22px;height:22px}
+.pc-main{min-width:0}
+.pcard .pc-name{display:flex;align-items:baseline;gap:8px;font-weight:650}
+.pcard .pc-name b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-tag{font-weight:400;font-size:13px;color:var(--muted);white-space:nowrap}
+.pc-sub{display:flex;gap:10px;font-size:13px;color:var(--ink-2);min-height:19px}
+.pc-sub .turn{color:var(--c);font-weight:600}
+.pc-dist{color:var(--muted)}
+.pc-dist b{color:var(--ink);font-weight:650}
+.thinking::after{content:"";display:inline-block;width:1.4em;text-align:left;animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.tray{display:flex;gap:3px;padding:5px 6px;border-radius:7px;background:#2b190d;box-shadow:inset 0 2px 4px rgba(0,0,0,.45)}
+.tray i{width:4px;height:22px;border-radius:2px;background:linear-gradient(90deg,#f7ebd2,#d6c094);box-shadow:0 1px 0 #8d7449}
+.tray i.used{background:transparent;box-shadow:inset 0 0 0 1px rgba(241,228,198,.13)}
+.pc-count{display:flex;flex-direction:column;align-items:center;min-width:34px}
+.pc-count b{font-family:var(--serif);font-size:22px;line-height:1;font-variant-numeric:tabular-nums}
+.pc-count small{font-size:11px;color:var(--muted)}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.status{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.status .pawn-ico{width:18px;height:18px;margin-top:4px}
+.st-main{font-family:var(--serif);font-size:21px;line-height:1.2}
+.st-sub{font-size:13.5px;color:var(--ink-2);margin-top:3px}
+.st-sub .bad{color:#f4a196}
+.panel{padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.tools{display:grid;gap:12px}
+.tools .seg{display:grid;grid-template-columns:1fr 1fr}
+.tools .seg button{padding:8px 10px}
+.rot{justify-content:flex-start}
+.check{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14.5px}
+.check input{width:17px;height:17px;accent-color:var(--p0);margin:0}
+.keys{margin:0;font-size:12.5px;color:var(--muted);line-height:1.9}
+.logp h3{font-family:var(--serif);font-size:17px;margin-bottom:8px}
+.log{list-style:none;margin:0;padding:0;max-height:min(260px,calc(100vh - 560px));min-height:90px;overflow-y:auto;font-size:13.5px;font-variant-numeric:tabular-nums}
+.log li{display:grid;grid-template-columns:26px 10px minmax(0,auto) 1fr;align-items:center;gap:8px;padding:4px 2px;border-bottom:1px solid rgba(51,66,58,.5)}
+.log li:last-child{border-bottom:0}
+.log li.empty{display:block;color:var(--muted);border:0}
+.log .n{color:var(--muted);text-align:right}
+.log .dot{width:9px;height:9px;border-radius:50%}
+.log .dot.p0{background:var(--p0)} .log .dot.p1{background:var(--p1)}
+.log .who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;color:var(--ink-2)}
+.log em{font-style:normal;font-size:12px;color:var(--muted);margin-left:4px}
+.side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* ---------- modal + toast ---------- */
+.overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(9,13,11,.66);backdrop-filter:blur(3px);animation:fade .15s ease-out}
+@keyframes fade{from{opacity:0}}
+.dialog{width:min(560px,100%);max-height:calc(100vh - 40px);overflow:auto;border-radius:16px;background:#202a25;border:1px solid var(--line-2);box-shadow:0 30px 80px rgba(0,0,0,.55);animation:pop .18s ease-out}
+.dialog.wide{width:min(760px,100%)}
+@keyframes pop{from{transform:translateY(8px) scale(.98);opacity:0}}
+.dlg-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px 0}
+.dlg-head h2{font-family:var(--serif);font-size:26px;line-height:1.15}
+.dlg-x{border-color:transparent;background:transparent}
+.dlg-body{padding:12px 20px 20px}
+.dlg-body > p{margin:0 0 6px;color:var(--ink-2)}
+.dlg-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
+.form-err{min-height:20px;margin:10px 0 0;color:#f4a196;font-size:14px}
+.pvp{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.pvp-col{padding:14px;border-radius:12px;background:#1a231f;border:1px solid var(--line)}
+.pvp-col h3{font-size:16px;margin-bottom:10px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px}
+.pvp-col h3 small{font-weight:400;color:var(--muted);font-size:13px;margin-left:4px}
+.pick{display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow:auto;margin-bottom:12px}
+.pick-chip{display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:999px;border:1px solid var(--line);background:var(--panel);cursor:pointer;max-width:100%}
+.pick-chip .avatar{width:24px;height:24px;font-size:11px}
+.pick-chip.on{border-color:var(--p0);background:var(--p0-soft)}
+.pvp-col[data-slot="1"] .pick-chip.on{border-color:var(--p1);background:var(--p1-soft)}
+.pick-chip[disabled]{opacity:.35;cursor:not-allowed}
+.new-lbl{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+.howto{display:grid;gap:18px}
+.howto h3{font-family:var(--serif);font-size:18px;margin-bottom:4px}
+.howto p,.howto ul{margin:0;color:var(--ink-2)}
+.howto ul{padding-left:18px}
+.howto li{margin:3px 0}
+.howto .with-fig{display:grid;grid-template-columns:1fr 120px 120px;gap:16px;align-items:center}
+.howto figure{margin:0;text-align:center}
+.howto figcaption{font-size:12.5px;color:var(--muted);margin-top:6px}
+.result{text-align:center}
+.result-crest{display:flex;justify-content:center;margin:6px 0 14px}
+.result-lead{color:var(--ink-2);margin:0 0 16px !important;font-size:16px}
+.result-totals{display:flex;justify-content:center;gap:34px;margin:0 0 16px}
+.result-totals div{display:flex;flex-direction:column-reverse}
+.result-totals dt{font-size:12.5px;color:var(--muted)}
+.result-totals dd{margin:0;font-family:var(--serif);font-size:26px;font-variant-numeric:tabular-nums}
+.result-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:center}
+.result-table th,.result-table td{padding:8px;border-bottom:1px solid var(--line)}
+.result-table thead th{font-weight:600;white-space:nowrap}
+.result-table tbody th{text-align:left;font-weight:400;color:var(--muted)}
+.result .dlg-actions{justify-content:center}
+#toast-root{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:max-content;max-width:calc(100vw - 24px)}
+.toast{padding:10px 16px;border-radius:10px;background:#2a3731;border:1px solid var(--line-2);box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:14.5px;animation:pop .18s ease-out;transition:opacity .25s,transform .25s}
+.toast.bad{border-color:rgba(239,106,91,.6);background:#3a2724}
+.toast.out{opacity:0;transform:translateY(6px)}
+
+/* ---------- responsive ---------- */
+@media (max-width:980px){
+  .lobby-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:900px){
+  .game,.game.online{--bs:min(calc(100vw - 24px),600px);grid-template-columns:1fr;justify-items:center;padding:12px 12px 24px;gap:14px}
+  .side{width:var(--bs)}
+  .log{max-height:220px}
+  .login{grid-template-columns:1fr;gap:28px;padding-top:28px}
+  .login-art{max-width:300px;order:-1}
+}
+@media (max-width:560px){
+  .top{padding:8px 12px}
+  .brand span{display:none}
+  .me-name,.howto-txt{display:none}
+  .howto-ico{display:block !important}
+  #btn-howto{width:36px;height:36px;padding:0;border:1px solid var(--line-2);background:var(--panel-2)}
+  .top-actions{gap:6px}
+  #btn-switch{padding:8px 8px}
+  .pcard{grid-template-columns:auto 1fr auto;padding:8px 10px;gap:10px}
+  .pc-count{display:none}
+  .tray{gap:2px;padding:4px}
+  .tray i{width:3px;height:18px}
+  .pvp{grid-template-columns:1fr}
+  .howto .with-fig{grid-template-columns:1fr 1fr}
+  .howto .with-fig > div{grid-column:1 / -1}
+  .mystats{gap:20px}
+  .lobby{padding:24px 14px 40px}
+  .mode,.leader{padding:16px}
+}
+body.touch .keys{display:none}
+
+/* ---------- çevrimiçi mod + sesli sohbet ---------- */
+.net-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.net-btns .btn{padding:12px 14px;font-size:15.5px}
+.room-code{margin:14px 0 10px;padding:14px 10px;border-radius:12px;background:#18211d;border:1px dashed var(--line-2);font-family:var(--serif);font-size:clamp(34px,9vw,46px);line-height:1.1;letter-spacing:.18em;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}
+.code-input{font-size:22px !important;letter-spacing:.3em;text-align:center;font-variant-numeric:tabular-nums}
+.on-status{min-height:22px;margin:12px 0 0 !important;font-size:14.5px;color:var(--ink-2)}
+.on-status.bad{color:#f4a196}
+.spin{display:inline-block;width:14px;height:14px;margin-right:9px;border-radius:50%;border:2px solid var(--line-2);border-top-color:var(--p0);vertical-align:-2px;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.netbar{grid-column:1 / -1;justify-self:stretch;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px 12px 8px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:14px}
+.nb-conn{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.nb-dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(91,211,138,.2)}
+.nb-dot.bad{background:var(--bad);box-shadow:0 0 0 3px rgba(239,106,91,.2)}
+.nb-room{color:var(--muted)}
+.nb-room b{color:var(--ink);font-weight:600;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.nb-you{display:flex;align-items:center;gap:8px;color:var(--ink-2)}
+.nb-voice{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
+.nb-voice .btn{padding:6px 11px;font-size:13.5px}
+.nb-voice .btn.on{border-color:rgba(91,211,138,.6);color:#c6f2d7}
+.nb-voice .btn.off{border-color:rgba(239,106,91,.6);color:#f4a196}
+.nb-note{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.goal-badge{font-size:12px;line-height:19px;padding:0 8px;border-radius:999px;background:var(--soft);color:var(--c);font-weight:600;white-space:nowrap}
+.pcard.talking .pawn-ico{box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--ok);animation:talk .7s ease-in-out infinite alternate}
+@keyframes talk{to{box-shadow:0 0 0 3px var(--panel),0 0 0 8px rgba(91,211,138,.35)}}
+.rm-status{margin:12px 0 0 !important;font-size:14px;color:var(--ink-2);min-height:20px}
+@media (min-width:901px){ .game.online{--bs:clamp(300px,min(calc(100vh - 330px),calc(100vw - 420px)),660px)} }
+.thinking{white-space:nowrap}
+@media (max-width:560px){
+  .nb-voice{margin-left:0;width:100%;justify-content:flex-start}
+  .nb-voice .t{display:none}
+  .nb-you{font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation:none !important;transition:none !important} }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="6" fill="#4b2f1d"/><rect x="6.5" y="14.6" width="19" height="2.8" rx="1.2" fill="#f1e4c6"/><circle cx="16" cy="23.2" r="3.3" fill="#e8b04a"/><circle cx="16" cy="8.8" r="3.3" fill="#6fb3e0"/></svg>
+    <span>Koridor</span>
+  </div>
+  <div class="top-actions">
+    <button class="btn quiet" id="btn-howto" aria-label="Nasıl oynanır?"><svg class="howto-ico" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6"/><path d="M12 17h.01"/></svg><span class="howto-txt">Nasıl oynanır?</span></button>
+    <button class="icon-btn" id="btn-sound" aria-label="Sesi aç ya da kapat"></button>
+    <div id="user-slot"></div>
+  </div>
+</header>
+<main id="view"></main>
+<div id="modal-root"></div>
+<div id="toast-root" aria-live="polite"></div>
+<audio id="remote-audio" autoplay playsinline hidden></audio>
+
+<script>
+/*ENGINE-START*/
+/* =====================================================================
+   KORİDOR OYUN MOTORU
+   Koordinatlar: kare indeksi i = r*9 + c  (r: 0 üst satır, 8 alt satır)
+   Duvar çapası (r,c), r,c ∈ 0..7 — karelerin arasındaki kesişim noktası.
+     Yatay (H=0) duvar (r,c): r ile r+1 satırları arasında, c ve c+1 sütunlarını kapatır.
+     Dikey (V=1) duvar (r,c): c ile c+1 sütunları arasında, r ve r+1 satırlarını kapatır.
+   Hamle kodlaması: 0..80 = piyonu o kareye götür, 81 + o*64 + r*8 + c = duvar.
+   ===================================================================== */
+function KoridorEngine() {
+  'use strict';
+  const N = 9, CELLS = 81, H = 0, V = 1;
+  const UP = 0, DOWN = 1, LEFT = 2, RIGHT = 3;
+  const WALL_BASE = 81, WALLS_EACH = 10;
+  const GOAL = [0, 8];                 // 1. oyuncu üst satıra, 2. oyuncu alt satıra koşar
+  const START = [8 * N + 4, 0 * N + 4];  // (8,4) ve (0,4)
+  const WIN = 100000, NEAR = 50000;
+  let WW = 60;                         // elde tutulan duvar başına değer (testlerde en iyi sonuç)
+  const ROW = new Int8Array(CELLS), COL = new Int8Array(CELLS);
+  const NB = new Int16Array(CELLS * 4).fill(-1);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const i = r * N + c; ROW[i] = r; COL[i] = c;
+    if (r > 0) NB[i * 4 + UP] = i - N;
+    if (r < N - 1) NB[i * 4 + DOWN] = i + N;
+    if (c > 0) NB[i * 4 + LEFT] = i - 1;
+    if (c < N - 1) NB[i * 4 + RIGHT] = i + 1;
+  }
+  const PERP = [[LEFT, RIGHT], [LEFT, RIGHT], [UP, DOWN], [UP, DOWN]];
+  const ORDER = [[UP, LEFT, RIGHT, DOWN], [DOWN, LEFT, RIGHT, UP]];
+  const clock = (typeof performance !== 'undefined' && performance.now) ? () => performance.now() : () => Date.now();
+  const pick = a => a[(Math.random() * a.length) | 0];
+
+  /* ---------- durum ---------- */
+  function newState(first) {
+    return { pos: [START[0], START[1]], walls: [WALLS_EACH, WALLS_EACH], h: new Uint8Array(64), v: new Uint8Array(64),
+             blk: new Uint8Array(CELLS * 4), turn: first ? 1 : 0, winner: -1, ply: 0 };
+  }
+  function clone(s) {
+    return { pos: s.pos.slice(), walls: s.walls.slice(), h: s.h.slice(), v: s.v.slice(), blk: s.blk.slice(),
+             turn: s.turn, winner: s.winner, ply: s.ply };
+  }
+  // Bir duvarın kapattığı 2 kenarı (her iki yönde) işaretler / kaldırır
+  function edges(blk, r, c, o, d) {
+    if (o === H) {
+      const a = r * N + c, b = a + 1;
+      blk[a * 4 + DOWN] += d; blk[(a + N) * 4 + UP] += d;
+      blk[b * 4 + DOWN] += d; blk[(b + N) * 4 + UP] += d;
+    } else {
+      const a = r * N + c, b = a + N;
+      blk[a * 4 + RIGHT] += d; blk[(a + 1) * 4 + LEFT] += d;
+      blk[b * 4 + RIGHT] += d; blk[(b + 1) * 4 + LEFT] += d;
+    }
+  }
+  function setWall(s, r, c, o, on) {
+    const i = r * 8 + c;
+    if (o === H) s.h[i] = on ? 1 : 0; else s.v[i] = on ? 1 : 0;
+    edges(s.blk, r, c, o, on ? 1 : -1);
+  }
+  function serialize(s) {
+    return { pos: s.pos.slice(), walls: s.walls.slice(), h: Array.from(s.h), v: Array.from(s.v), turn: s.turn, winner: s.winner, ply: s.ply };
+  }
+  function deserialize(o) {
+    const s = newState(o.turn);
+    s.pos = [o.pos[0] | 0, o.pos[1] | 0];
+    s.walls = [o.walls[0] | 0, o.walls[1] | 0];
+    for (let i = 0; i < 64; i++) {
+      if (o.h[i]) setWall(s, i >> 3, i & 7, H, true);
+      if (o.v[i]) setWall(s, i >> 3, i & 7, V, true);
+    }
+    s.turn = o.turn | 0; s.winner = (o.winner == null) ? -1 : o.winner; s.ply = o.ply | 0;
+    return s;
+  }
+  function canStep(s, cell, d) { return NB[cell * 4 + d] >= 0 && s.blk[cell * 4 + d] === 0; }
+
+  /* ---------- BFS ---------- */
+  const Q = new Int16Array(CELLS), D = new Int16Array(CELLS), PAR = new Int16Array(CELLS);
+  // Hedef satıra en kısa mesafe (piyonlar engel sayılmaz, resmi kural). Yol yoksa -1.
+  function dist(s, start, goalRow) {
+    if (ROW[start] === goalRow) return 0;
+    D.fill(-1); D[start] = 0; Q[0] = start;
+    let h = 0, t = 1; const blk = s.blk;
+    while (h < t) {
+      const cur = Q[h++], nd = D[cur] + 1, b = cur * 4;
+      for (let d = 0; d < 4; d++) {
+        const n = NB[b + d];
+        if (n < 0 || blk[b + d] !== 0 || D[n] >= 0) continue;
+        if (ROW[n] === goalRow) return nd;
+        D[n] = nd; Q[t++] = n;
+      }
+    }
+    return -1;
+  }
+  function shortestPath(s, start, goalRow) {
+    if (ROW[start] === goalRow) return [start];
+    const ord = goalRow === 0 ? ORDER[0] : ORDER[1];
+    D.fill(-1); D[start] = 0; PAR[start] = -1; Q[0] = start;
+    let h = 0, t = 1; const blk = s.blk;
+    while (h < t) {
+      const cur = Q[h++], b = cur * 4;
+      for (let k = 0; k < 4; k++) {
+        const d = ord[k], n = NB[b + d];
+        if (n < 0 || blk[b + d] !== 0 || D[n] >= 0) continue;
+        D[n] = D[cur] + 1; PAR[n] = cur;
+        if (ROW[n] === goalRow) {
+          const path = []; let x = n;
+          while (x !== -1) { path.push(x); x = PAR[x]; }
+          return path.reverse();
+        }
+        Q[t++] = n;
+      }
+    }
+    return null;
+  }
+
+  /* ---------- piyon hareketi (düz atlama + çapraz) ---------- */
+  function pawnMoves(s, p) {
+    const me = s.pos[p], op = s.pos[1 - p], out = [];
+    for (let d = 0; d < 4; d++) {
+      if (!canStep(s, me, d)) continue;
+      const n = NB[me * 4 + d];
+      if (n !== op) { out.push(n); continue; }
+      if (canStep(s, op, d)) out.push(NB[op * 4 + d]);           // rakibin arkası açık: düz atla
+      else {                                                    // arkada duvar ya da tahta kenarı: çapraz
+        const pp = PERP[d];
+        for (let k = 0; k < 2; k++) if (canStep(s, op, pp[k])) out.push(NB[op * 4 + pp[k]]);
+      }
+    }
+    return out;
+  }
+
+  /* ---------- duvar kuralları ---------- */
+  function wallConflict(s, r, c, o) {
+    if (r < 0 || r > 7 || c < 0 || c > 7) return 'Duvar tahtanın dışına taşıyor';
+    const i = r * 8 + c;
+    if (o === H) {
+      if (s.h[i]) return 'Bu konumda zaten bir duvar var';
+      if (s.v[i]) return 'Duvarlar artı (+) şeklinde kesişemez';
+      if ((c > 0 && s.h[i - 1]) || (c < 7 && s.h[i + 1])) return 'Duvarlar üst üste binemez';
+    } else {
+      if (s.v[i]) return 'Bu konumda zaten bir duvar var';
+      if (s.h[i]) return 'Duvarlar artı (+) şeklinde kesişemez';
+      if ((r > 0 && s.v[i - 8]) || (r < 7 && s.v[i + 8])) return 'Duvarlar üst üste binemez';
+    }
+    return null;
+  }
+  // null = geçerli, aksi hâlde Türkçe sebep
+  function checkWall(s, p, r, c, o) {
+    if (s.winner >= 0) return 'Oyun bitti';
+    if (s.walls[p] <= 0) return 'Duvarın kalmadı';
+    const cf = wallConflict(s, r, c, o);
+    if (cf) return cf;
+    setWall(s, r, c, o, true);
+    const ok = dist(s, s.pos[0], GOAL[0]) >= 0 && dist(s, s.pos[1], GOAL[1]) >= 0;
+    setWall(s, r, c, o, false);
+    return ok ? null : 'Bu duvar bir oyuncunun hedefe giden bütün yollarını kapatıyor';
+  }
+  function wallMove(r, c, o) { return WALL_BASE + o * 64 + r * 8 + c; }
+  function decodeWall(m) { const w = m - WALL_BASE; return { o: w >> 6, r: (w & 63) >> 3, c: w & 7 }; }
+  function isLegal(s, m) {
+    if (s.winner >= 0 || typeof m !== 'number' || m !== (m | 0)) return false;
+    if (m >= 0 && m < WALL_BASE) return pawnMoves(s, s.turn).indexOf(m) >= 0;
+    if (m >= WALL_BASE && m < WALL_BASE + 128) { const w = decodeWall(m); return checkWall(s, s.turn, w.r, w.c, w.o) === null; }
+    return false;
+  }
+  // Hamleyi uygular (yasallık önceden doğrulanmış olmalı). Geri alma bilgisi döndürür.
+  function make(s, m) {
+    const p = s.turn;
+    if (m < WALL_BASE) {
+      const prev = s.pos[p]; s.pos[p] = m;
+      if (ROW[m] === GOAL[p]) s.winner = p;
+      s.turn = 1 - p; s.ply++; return prev;
+    }
+    const w = m - WALL_BASE;
+    setWall(s, (w & 63) >> 3, w & 7, w >> 6, true);
+    s.walls[p]--; s.turn = 1 - p; s.ply++; return -1;
+  }
+  function unmake(s, m, undo) {
+    s.turn = 1 - s.turn; s.ply--;
+    const p = s.turn;
+    if (m < WALL_BASE) { s.pos[p] = undo; s.winner = -1; }
+    else { const w = m - WALL_BASE; setWall(s, (w & 63) >> 3, w & 7, w >> 6, false); s.walls[p]++; }
+  }
+  function anyLegalWall(s, p) {
+    if (s.walls[p] <= 0) return -1;
+    for (let k = 0; k < 128; k++) {
+      if (checkWall(s, p, (k & 63) >> 3, k & 7, k >> 6) === null) return WALL_BASE + k;
+    }
+    return -1;
+  }
+  function hasLegalMove(s, p) { return pawnMoves(s, p).length > 0 || anyLegalWall(s, p) >= 0; }
+
+  /* =====================================================================
+     YAPAY ZEKA
+     ===================================================================== */
+  const EMQ = new Int32Array(CELLS * 4), EMP = new Int32Array(CELLS * 4); let emGen = 0;
+  const MARK = new Int32Array(128); let markGen = 0;
+  function markPath(EM, path, gen) {
+    if (!path) return;
+    for (let i = 0; i + 1 < path.length; i++) {
+      const a = path[i], b = path[i + 1], diff = b - a;
+      const d = diff === -N ? UP : diff === N ? DOWN : diff === -1 ? LEFT : RIGHT;
+      EM[a * 4 + d] = gen; EM[b * 4 + (d ^ 1)] = gen;
+    }
+  }
+  // Duvar, işaretli yolun bir kenarını kesiyor mu?
+  function wallHits(EM, gen, r, c, o) {
+    const a = r * N + c;
+    return o === H ? (EM[a * 4 + DOWN] === gen || EM[(a + 1) * 4 + DOWN] === gen)
+                   : (EM[a * 4 + RIGHT] === gen || EM[(a + N) * 4 + RIGHT] === gen);
+  }
+  // Aday duvarlar: rakibin en kısa yolu üzerindekiler (+ isteğe bağlı: rakip piyonun çevresi ve mevcut duvarların uçları)
+  function candidateKeys(s, p, pathQ, extended) {
+    const q = 1 - p, out = []; markGen++;
+    const add = (r, c, o) => {
+      if (r < 0 || r > 7 || c < 0 || c > 7) return;
+      const k = o * 64 + r * 8 + c;
+      if (MARK[k] === markGen) return;
+      MARK[k] = markGen;
+      if (wallConflict(s, r, c, o)) return;
+      out.push(k);
+    };
+    if (pathQ) for (let i = 0; i + 1 < pathQ.length; i++) {
+      const a = pathQ[i], b = pathQ[i + 1];
+      if (COL[a] === COL[b]) { const rt = Math.min(ROW[a], ROW[b]); add(rt, COL[a] - 1, H); add(rt, COL[a], H); }
+      else { const cl = Math.min(COL[a], COL[b]); add(ROW[a] - 1, cl, V); add(ROW[a], cl, V); }
+    }
+    if (extended) {
+      const pr = ROW[s.pos[q]], pc = COL[s.pos[q]];
+      for (let r = pr - 2; r <= pr + 1; r++) for (let c = pc - 2; c <= pc + 1; c++) { add(r, c, H); add(r, c, V); }
+      for (let i = 0; i < 64; i++) {
+        const r = i >> 3, c = i & 7;
+        if (s.h[i]) { add(r, c - 2, H); add(r, c + 2, H); add(r - 1, c - 1, V); add(r - 1, c + 1, V); add(r + 1, c - 1, V); add(r + 1, c + 1, V); }
+        if (s.v[i]) { add(r - 2, c, V); add(r + 2, c, V); add(r - 1, c - 1, H); add(r + 1, c - 1, H); add(r - 1, c + 1, H); add(r + 1, c + 1, H); }
+      }
+    }
+    return out;
+  }
+  // Her aday duvar için: rakibe kattığı yol (gainOpp), bize kattığı yol (lossMe). Yol kapatanlar elenir.
+  function scoredWalls(s, p, extended) {
+    const q = 1 - p, res = [];
+    if (s.walls[p] <= 0) return res;
+    const pathQ = shortestPath(s, s.pos[q], GOAL[q]);
+    const pathP = shortestPath(s, s.pos[p], GOAL[p]);
+    const dq0 = pathQ ? pathQ.length - 1 : 0, dp0 = pathP ? pathP.length - 1 : 0;
+    const gen = ++emGen;
+    markPath(EMQ, pathQ, gen); markPath(EMP, pathP, gen);
+    const keys = candidateKeys(s, p, pathQ, extended);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i], o = k >> 6, r = (k & 63) >> 3, c = k & 7;
+      const onQ = wallHits(EMQ, gen, r, c, o), onP = wallHits(EMP, gen, r, c, o);
+      let dq = dq0, dp = dp0;
+      if (onQ || onP) {             // yolu kesmeyen duvar mesafeyi değiştiremez: BFS gereksiz
+        setWall(s, r, c, o, true);
+        if (onQ) dq = dist(s, s.pos[q], GOAL[q]);
+        if (dq >= 0 && onP) dp = dist(s, s.pos[p], GOAL[p]);
+        setWall(s, r, c, o, false);
+        if (dq < 0 || dp < 0) continue;
+      }
+      res.push({ m: WALL_BASE + k, gainOpp: dq - dq0, lossMe: dp - dp0, score: (dq - dq0) - (dp - dp0), onPath: onQ ? 1 : 0 });
+    }
+    res.sort((a, b) => (b.score - a.score) || (b.onPath - a.onPath) || (b.gainOpp - a.gainOpp));
+    return res;
+  }
+  // Sıralı hamle listesi: piyon hamleleri + sınırlı sayıda stratejik duvar
+  function orderedMoves(s, p, wallLimit, pm) {
+    const goal = GOAL[p], list = [];
+    const dp0 = dist(s, s.pos[p], goal);
+    pm = pm || pawnMoves(s, p);
+    for (let i = 0; i < pm.length; i++) list.push({ m: pm[i], k: (dp0 - dist(s, pm[i], goal)) * 100 });
+    if (wallLimit > 0 && s.walls[p] > 0) {
+      const ws = scoredWalls(s, p, true);
+      let n = 0, zeros = 0;
+      for (let i = 0; i < ws.length && n < wallLimit; i++) {
+        const w = ws[i];
+        if (w.score < 0) break;
+        if (w.score === 0) { if (zeros >= 2) continue; zeros++; }
+        list.push({ m: w.m, k: w.score * 100 - 30 + w.gainOpp }); n++;
+      }
+    }
+    list.sort((a, b) => b.k - a.k);
+    const out = new Array(list.length);
+    for (let i = 0; i < list.length; i++) out[i] = list[i].m;
+    return out;
+  }
+  // Değerlendirme (sırası gelen p'nin bakışından)
+  function evaluate(s, p) {
+    const q = 1 - p;
+    const dp = dist(s, s.pos[p], GOAL[p]), dq = dist(s, s.pos[q], GOAL[q]);
+    const wp = s.walls[p], wq = s.walls[q];
+    // Kesin sonuç tespiti: duvarı kalmayan taraf rakibini yavaşlatamaz
+    if (wq === 0 && dp <= dq) return NEAR - dp * 100 + dq * 10;   // p önce oynar ve önde: kazanır
+    if (wp === 0 && dq < dp) return -NEAR + dq * 100 - dp * 10;   // p engelleyemez, q önde: kaybeder
+    return (dq - dp) * 100                               // yol farkı (ana ağırlık)
+         + 50                                            // sıra avantajı
+         + (wp - wq) * WW                                // kalan duvar avantajı (erken tüketmemek)
+         + Math.round(240 / (dp + 1) - 240 / (dq + 1));  // bitişe yakınlık
+  }
+  function bestPawn(s, p) {
+    const pm = pawnMoves(s, p);
+    if (!pm.length) return null;
+    let best = [], bd = 1e9;
+    for (const m of pm) {
+      const d = dist(s, m, GOAL[p]);
+      if (d < 0) continue;
+      if (d < bd) { bd = d; best = [m]; } else if (d === bd) best.push(m);
+    }
+    return best.length ? pick(best) : pick(pm);
+  }
+  function fallback(s, p) {
+    const m = bestPawn(s, p);
+    if (m != null) return m;
+    return anyLegalWall(s, p);
+  }
+  // KOLAY: çoğunlukla en kısa yol, arada rastgele duvar ya da rastgele adım
+  function easyMove(s, p) {
+    const pm = pawnMoves(s, p), r = Math.random();
+    if (s.walls[p] > 0 && (r < 0.2 || !pm.length)) {
+      const ws = scoredWalls(s, p, false).filter(w => w.gainOpp >= 0);
+      if (ws.length) return pick(ws).m;
+    }
+    if (pm.length && r > 0.8) return pick(pm);
+    return bestPawn(s, p);
+  }
+  // ORTA: en kısa yolu izler; rakip öne geçince ya da hedefe yaklaşınca yolunu uzatan duvar koyar
+  function mediumMove(s, p) {
+    const q = 1 - p;
+    const dp = dist(s, s.pos[p], GOAL[p]), dq = dist(s, s.pos[q], GOAL[q]);
+    if (s.walls[p] > 0 && (dq <= 3 || dq < dp - 1) && Math.random() < 0.9) {
+      const ws = scoredWalls(s, p, false);
+      let best = null;
+      for (const w of ws) {
+        if (w.gainOpp < 1 || w.gainOpp <= w.lossMe) continue;
+        if (!best || w.gainOpp > best.gainOpp || (w.gainOpp === best.gainOpp && w.lossMe < best.lossMe)) best = w;
+      }
+      if (best) return best.m;
+    }
+    return bestPawn(s, p);
+  }
+  // Gidip gelmeyi önlemek için: son ziyaret edilen karelere dönen piyon hamlesine ceza
+  function repeatPenalty(recent, m) {
+    if (!recent || !recent.length || m >= WALL_BASE) return 0;
+    if (recent[recent.length - 1] === m) return 140;
+    return recent.indexOf(m) >= 0 ? 80 : 0;
+  }
+  // ZOR (derinlik 2) ve ÇOK ZOR (zaman sınırına kadar derinleşen): negamax + alpha-beta budama.
+  // Hamleler: tüm piyon hamleleri (düz/çapraz atlama dahil) + rakibin yolunu en çok uzatan aday duvarlar.
+  function searchBest(s, timeMs, maxDepth, recent) {
+    const p = s.turn, t0 = clock();
+    let nodes = 0, stop = false;
+    let rootMoves = orderedMoves(s, p, 16);
+    if (rootMoves.length <= 1) return { move: rootMoves[0], depth: 0, nodes: 0, score: 0 };
+    let best = rootMoves[0], bestScore = 0, reached = 0;
+
+    function nm(depth, alpha, beta, ply) {
+      if (s.winner >= 0) return -(WIN - ply);          // önceki hamleyi yapan kazandı
+      if (depth === 0) { nodes++; return evaluate(s, s.turn); }
+      if ((++nodes & 31) === 0 && clock() - t0 > timeMs) stop = true;
+      if (stop) return 0;
+      const side = s.turn;
+      const pm = pawnMoves(s, side);
+      for (let i = 0; i < pm.length; i++) if (ROW[pm[i]] === GOAL[side]) return WIN - ply - 1;
+      const moves = orderedMoves(s, side, depth >= 2 ? 10 : 7, pm);
+      if (!moves.length) return evaluate(s, side);
+      let bestV = -Infinity;
+      for (let i = 0; i < moves.length; i++) {
+        const m = moves[i], u = make(s, m);
+        const v = -nm(depth - 1, -beta, -alpha, ply + 1);
+        unmake(s, m, u);
+        if (stop) return 0;
+        if (v > bestV) bestV = v;
+        if (v > alpha) alpha = v;
+        if (alpha >= beta) break;                       // budama
+      }
+      return bestV;
+    }
+
+    for (let depth = 1; depth <= maxDepth; depth++) {
+      let alpha = -Infinity, iterBest = null, iterScore = -Infinity;
+      const scores = new Map();
+      for (const m of rootMoves) {
+        const pen = repeatPenalty(recent, m) + Math.random() * 4;   // küçük gürültü: aynı konumda hep aynı oyun olmasın
+        const u = make(s, m);
+        const v = -nm(depth - 1, -Infinity, -(alpha + pen), 1) - pen;
+        unmake(s, m, u);
+        if (stop) break;
+        scores.set(m, v);
+        if (v > iterScore) { iterScore = v; iterBest = m; }
+        if (v > alpha) alpha = v;
+      }
+      if (iterBest !== null) { best = iterBest; bestScore = iterScore; }
+      if (stop) break;
+      reached = depth;
+      rootMoves.sort((a, b) => (scores.has(b) ? scores.get(b) : -Infinity) - (scores.has(a) ? scores.get(a) : -Infinity));
+      if (Math.abs(bestScore) > WIN - 1000) break;
+      if (clock() - t0 > timeMs * 0.4) break;
+    }
+    return { move: best, depth: reached, nodes, score: bestScore };
+  }
+  function chooseMove(s0, level, opts) {
+    opts = opts || {};
+    if (opts.wallW != null) WW = opts.wallW;
+    const s = clone(s0), p = s.turn, t0 = clock();
+    if (s.winner >= 0) return { move: -1 };
+    const pm = pawnMoves(s, p);
+    for (const m of pm) if (ROW[m] === GOAL[p]) return { move: m, depth: 0, nodes: 0, ms: 0, level };
+    if (!pm.length && anyLegalWall(s, p) < 0) return { move: -1, depth: 0, nodes: 0, ms: 0, level };
+    let res;
+    if (level === 'kolay') res = { move: easyMove(s, p) };
+    else if (level === 'orta') res = { move: mediumMove(s, p) };
+    else if (level === 'zor') res = searchBest(s, 600, 2, opts.recent);   // ZOR: 2 katman (kendi hamlem + rakibin en iyi cevabı)
+    else res = searchBest(s, opts.timeMs || 2000, opts.maxDepth || 8, opts.recent);
+    if (res.move == null || !isLegal(s, res.move)) res.move = fallback(s, p);
+    res.ms = Math.round(clock() - t0); res.level = level;
+    return res;
+  }
+
+  return { N, H, V, WALL_BASE, WALLS_EACH, GOAL, START, ROW, COL,
+           newState, clone, serialize, deserialize, setWall, canStep, dist, shortestPath, pawnMoves,
+           wallConflict, checkWall, wallMove, decodeWall, isLegal, make, unmake, hasLegalMove, anyLegalWall,
+           scoredWalls, orderedMoves, evaluate, searchBest, chooseMove };
+}
+/*ENGINE-END*/
+
+/* =====================================================================
+   UYGULAMA
+   ===================================================================== */
+const E = KoridorEngine();
+const $ = (sel, el) => (el || document).querySelector(sel);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const TOUCH = window.matchMedia && matchMedia('(hover: none)').matches;
+const LET = 'abcdefghi';
+const cellName = i => LET[i % 9] + (9 - Math.floor(i / 9));
+const wallName = (r, c) => LET[c] + (9 - r);
+const LEVELS = [
+  { id: 'kolay', name: 'Kolay', desc: 'Çoğunlukla en kısa yoldan gider, arada gelişigüzel duvar koyar.' },
+  { id: 'orta', name: 'Orta', desc: 'En kısa yolu izler. Öne geçersen yolunu uzatmaya çalışır.' },
+  { id: 'zor', name: 'Zor', desc: 'Yol farkını hesaplar, yolunu en çok uzatan duvarı seçer.' },
+  { id: 'usta', name: 'Çok zor', desc: 'Alpha-beta minimax ile birkaç hamle sonrasını hesaplar.' },
+];
+const levelName = id => (LEVELS.find(l => l.id === id) || LEVELS[1]).name;
+const ICON = {
+  soundOn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>',
+  soundOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+  micOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5"/><path d="M5.5 11a6.5 6.5 0 0 0 10.6 5M18.3 13.4c.1-.8.2-1.6.2-2.4M12 17.5V21M4 4l16 16"/></svg>',
+  hangup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5c4.7-4 12.3-4 17 0l-1.8 2.6-3.4-1.2-.4-2.3a10 10 0 0 0-5.8 0l-.4 2.3-3.4 1.2z"/></svg>',
+  rotate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.5H15"/></svg>',
+};
+
+/* ---------- kalıcı veri (localStorage) ---------- */
+const Store = (() => {
+  const KEY = 'koridor.v1';
+  let mem = null;
+  const def = () => ({ v: 1, profiles: {}, current: null, settings: { sound: true, showPath: false, level: 'orta', first: 0 } });
+  function load() {
+    mem = def();
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d && typeof d.profiles === 'object') {
+          mem.profiles = d.profiles; mem.current = d.current || null;
+          mem.settings = Object.assign(def().settings, d.settings || {});
+        }
+      }
+    } catch (e) { /* tarayıcı depolamayı engelliyorsa bellekte devam */ }
+    Object.values(mem.profiles).forEach(fixProfile);
+    return mem;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} }
+  return { get data() { return mem || load(); }, load, save };
+})();
+function fixProfile(p) {
+  p.games = p.games | 0; p.wins = p.wins | 0; p.losses = p.losses | 0;
+  p.pvpGames = p.pvpGames | 0; p.pvpWins = p.pvpWins | 0;
+  p.onlineGames = p.onlineGames | 0; p.onlineWins = p.onlineWins | 0;
+  p.bot = p.bot || {};
+  LEVELS.forEach(L => { p.bot[L.id] = p.bot[L.id] || { g: 0, w: 0 }; });
+  p.last = p.last || p.created || Date.now();
+  return p;
+}
+const normName = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 18);
+const nameKey = s => normName(s).toLocaleLowerCase('tr-TR');
+function validateName(name) {
+  const n = normName(name);
+  if (n.length < 2) return 'Kullanıcı adı en az 2 karakter olmalı.';
+  if (!/^[\p{L}\p{N} _.\-]+$/u.test(n)) return 'Yalnızca harf, rakam, boşluk ve _ . - kullanılabilir.';
+  return null;
+}
+const findProfileByName = name => { const k = nameKey(name); return Object.values(Store.data.profiles).find(p => nameKey(p.name) === k) || null; };
+const currentProfile = () => Store.data.profiles[Store.data.current] || null;
+function newProfile(name) {
+  const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const p = fixProfile({ id, name: normName(name), created: Date.now() });
+  Store.data.profiles[id] = p; Store.save();
+  return p;
+}
+const rate = p => p.games ? Math.round(p.wins / p.games * 100) : null;
+const rateText = p => rate(p) === null ? '–' : '%' + rate(p);
+function hue(name) { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) % 360; return [34, 205, 150, 12, 280, 95, 330, 180][h % 8]; }
+const initial = name => (normName(name)[0] || '?').toLocaleUpperCase('tr-TR');
+const sortedRecent = () => Object.values(Store.data.profiles).sort((a, b) => (b.last || 0) - (a.last || 0));
+const fmtDur = ms => { const t = Math.max(0, Math.round(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+
+/* ---------- ses (Web Audio API) ---------- */
+const Sound = (() => {
+  let ctx = null, master = null;
+  function ac() {
+    if (!Store.data.settings.sound) return null;
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination);
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    } catch (e) { return null; }
+  }
+  function tone(f, t0, dur, o) {
+    o = o || {};
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(f, t0);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(o.vol || 0.2, t0 + (o.attack || 0.006));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(master); osc.start(t0); osc.stop(t0 + dur + 0.03);
+  }
+  function noise(t0, dur, o) {
+    o = o || {};
+    const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = o.freq || 1200; f.Q.value = o.q || 1;
+    const g = ctx.createGain(); g.gain.value = o.vol || 0.2;
+    src.connect(f); f.connect(g); g.connect(master); src.start(t0);
+  }
+  const run = fn => { const c = ac(); if (c) { try { fn(c.currentTime); } catch (e) {} } };
+  return {
+    move: () => run(t => { tone(560, t, 0.09, { type: 'triangle', vol: 0.16, to: 380 }); noise(t, 0.05, { vol: 0.1, freq: 2600, q: 2 }); }),
+    wall: () => run(t => { tone(160, t, 0.2, { vol: 0.32, to: 70 }); noise(t, 0.13, { vol: 0.24, freq: 650, q: 0.8 }); tone(1100, t + 0.005, 0.05, { type: 'triangle', vol: 0.04 }); }),
+    win: () => run(t => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, t + i * 0.11, 0.42, { type: 'triangle', vol: 0.16 })); }),
+    lose: () => run(t => { [392, 329.63, 261.63].forEach((f, i) => tone(f, t + i * 0.16, 0.4, { vol: 0.14 })); }),
+    error: () => run(t => tone(190, t, 0.15, { type: 'square', vol: 0.05, to: 150 })),
+    click: () => run(t => tone(880, t, 0.05, { vol: 0.07 })),
+  };
+})();
+
+/* ---------- bot (Çok zor seviye Web Worker'da, arayüz kilitlenmez) ---------- */
+const Bot = (() => {
+  let worker = null, broken = false, seq = 0;
+  const pending = new Map();
+  const local = (state, level, timeMs, recent) => E.chooseMove(E.deserialize(state), level, { timeMs, recent });
+  function failAll() {
+    broken = true;
+    try { worker && worker.terminate(); } catch (e) {}
+    worker = null;
+    for (const [, p] of pending) { clearTimeout(p.timer); p.resolve(local(p.state, p.level, 1200, p.recent)); }
+    pending.clear();
+  }
+  function getWorker() {
+    if (broken) return null;
+    if (worker) return worker;
+    try {
+      const src = KoridorEngine.toString() + '\nvar E = KoridorEngine();\n' +
+        'self.onmessage = function (e) { var d = e.data, r = null; try { r = E.chooseMove(E.deserialize(d.state), d.level, { timeMs: d.timeMs, recent: d.recent }); } catch (err) {} self.postMessage({ id: d.id, result: r }); };';
+      const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      worker = new Worker(url);
+      worker.onmessage = e => {
+        const p = pending.get(e.data.id);
+        if (!p) return;
+        pending.delete(e.data.id); clearTimeout(p.timer);
+        p.resolve(e.data.result || local(p.state, p.level, 800, p.recent));
+      };
+      worker.onerror = e => { if (e && e.preventDefault) e.preventDefault(); failAll(); };
+    } catch (e) { broken = true; worker = null; }
+    return worker;
+  }
+  function request(state, level, recent) {
+    return new Promise(resolve => {
+      const w = level === 'usta' ? getWorker() : null;
+      if (!w) { setTimeout(() => resolve(local(state, level, 1200, recent)), 40); return; }
+      const id = ++seq;
+      const timer = setTimeout(() => { if (pending.has(id)) { pending.delete(id); resolve(local(state, level, 800, recent)); } }, 9000);
+      pending.set(id, { resolve, timer, state, level, recent });
+      w.postMessage({ id, state, level, recent, timeMs: 2000 });
+    });
+  }
+  return { request };
+})();
+
+/* ---------- modal + bildirim ---------- */
+const Modal = (() => {
+  const stack = [];
+  let uid = 0;
+  function open({ title, body, wide = false, dismissable = true, className = '', onClose }) {
+    const id = 'dlg' + (++uid);
+    const wrap = document.createElement('div');
+    wrap.className = 'overlay';
+    wrap.innerHTML = `<div class="dialog ${wide ? 'wide' : ''} ${className}" role="dialog" aria-modal="true" aria-labelledby="${id}">
+      <div class="dlg-head"><h2 id="${id}">${title}</h2>${dismissable ? `<button class="icon-btn dlg-x" aria-label="Kapat">${ICON.x}</button>` : ''}</div>
+      <div class="dlg-body">${body}</div></div>`;
+    $('#modal-root').appendChild(wrap);
+    const prev = document.activeElement;
+    const entry = {
+      wrap, dismissable,
+      close() {
+        const i = stack.indexOf(entry);
+        if (i < 0) return;
+        stack.splice(i, 1); wrap.remove();
+        if (onClose) onClose();
+        if (prev && prev.focus && document.body.contains(prev)) prev.focus();
+      },
+    };
+    stack.push(entry);
+    if (dismissable) {
+      wrap.addEventListener('mousedown', e => { if (e.target === wrap) entry.close(); });
+      $('.dlg-x', wrap).addEventListener('click', () => entry.close());
+    }
+    requestAnimationFrame(() => { const f = wrap.querySelector('[data-autofocus], input, .btn.primary, button'); if (f) f.focus(); });
+    return entry;
+  }
+  return { open, top: () => stack[stack.length - 1] || null, get isOpen() { return stack.length > 0; } };
+})();
+function confirmBox({ title, text, ok = 'Onayla', danger = false, onOk }) {
+  const m = Modal.open({ title, body: `<p>${text}</p><div class="dlg-actions"><button class="btn quiet" data-a="no">Vazgeç</button><button class="btn ${danger ? 'danger' : 'primary'}" data-a="yes" data-autofocus>${ok}</button></div>` });
+  $('[data-a=no]', m.wrap).onclick = () => m.close();
+  $('[data-a=yes]', m.wrap).onclick = () => { m.close(); onOk(); };
+}
+function toast(msg, kind) {
+  const root = $('#toast-root'), el = document.createElement('div');
+  el.className = 'toast ' + (kind || ''); el.textContent = msg;
+  root.appendChild(el);
+  while (root.children.length > 3) root.firstChild.remove();
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 260); }, 2400);
+}
+
+/* ---------- tahta geometrisi (yüzde birimi) ---------- */
+function geo(n) { const G = 0.24, cell = 100 / (n + (n - 1) * G); return { n, cell, gap: cell * G, unit: cell * (1 + G) }; }
+const B = geo(9);
+const pct = v => v.toFixed(3) + '%';
+const box = (l, t, w, h) => `left:${pct(l)};top:${pct(t)};width:${pct(w)};height:${pct(h)}`;
+function wallRect(g, r, c, o) {
+  const ins = g.cell * 0.035;
+  return o === 0
+    ? [c * g.unit + ins, r * g.unit + g.cell, 2 * g.cell + g.gap - 2 * ins, g.gap]
+    : [c * g.unit + g.cell, r * g.unit + ins, g.gap, 2 * g.cell + g.gap - 2 * ins];
+}
+function pawnRect(g, i) {
+  const r = Math.floor(i / g.n), c = i % g.n, s = g.cell * 0.7, o = (g.cell - s) / 2;
+  return [c * g.unit + o, r * g.unit + o, s, s];
+}
+// Statik küçük tahta (giriş görseli ve "Nasıl oynanır?" çizimleri)
+function miniBoard(n, spec) {
+  const g = geo(n), tg = spec.targets || [];
+  let h = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const i = r * n + c;
+    h += `<div class="cell${tg.includes(i) ? ' tgt' : ''}" style="${box(c * g.unit, r * g.unit, g.cell, g.cell)}"></div>`;
+  }
+  (spec.walls || []).forEach(([r, c, o]) => { h += `<div class="wall ${o ? 'v' : 'h'}" style="${box(...wallRect(g, r, c, o))}"></div>`; });
+  (spec.pawns || []).forEach(([i, p]) => { h += `<div class="pawn p${p}" style="${box(...pawnRect(g, i))}"></div>`; });
+  return `<div class="mini-frame"><div class="grid" style="--pc:var(--p${spec.pc || 0})">${h}</div></div>`;
+}
+
+/* ---------- uygulama durumu ---------- */
+const App = { view: 'login' };
+let G = null, gameSeq = 0;
+const view = $('#view');
+
+function setView(v) {
+  App.view = v; document.body.dataset.view = v;
+  renderHeader();
+  if (v === 'login') renderLogin();
+  else if (v === 'lobby') renderLobby();
+  window.scrollTo(0, 0);
+}
+function renderHeader() {
+  const slot = $('#user-slot'), me = currentProfile();
+  if (me && App.view !== 'login') {
+    slot.innerHTML = `<span class="me" title="Giriş yapan profil"><span class="avatar sm" style="--h:${hue(me.name)}">${esc(initial(me.name))}</span><span class="me-name">${esc(me.name)}</span></span>` +
+      (App.view === 'lobby' ? '<button class="btn quiet" id="btn-switch">Profil değiştir</button>' : '');
+  } else slot.innerHTML = '';
+  const sb = $('#btn-sound'), on = Store.data.settings.sound;
+  sb.innerHTML = on ? ICON.soundOn : ICON.soundOff;
+  sb.setAttribute('aria-pressed', on ? 'true' : 'false');
+  sb.title = on ? 'Sesi kapat' : 'Sesi aç';
+}
+function login(id) {
+  const p = Store.data.profiles[id];
+  if (!p) return;
+  p.last = Date.now(); Store.data.current = id; Store.save();
+  setView('lobby');
+}
+
+/* ---------- giriş ekranı ---------- */
+const LOGIN_ART = { pawns: [[6 * 9 + 4, 0], [2 * 9 + 4, 1]], walls: [[2, 3, 0], [2, 5, 0], [3, 2, 1], [5, 4, 0], [4, 6, 1], [6, 1, 0], [0, 6, 1]] };
+function renderLogin() {
+  const profs = sortedRecent();
+  view.innerHTML = `
+  <section class="login">
+    <div class="login-art" aria-hidden="true">${miniBoard(9, LOGIN_ART)}</div>
+    <div class="login-card">
+      <h1 class="display">Koridor</h1>
+      <p class="lede">Rakibinin önüne duvar ör, kendi yolunu açık tut. Karşı kenara ilk ulaşan kazanır.</p>
+      <form id="login-form" class="login-form" novalidate>
+        <label for="login-name">Kullanıcı adı</label>
+        <div class="input-row">
+          <input id="login-name" maxlength="18" autocomplete="off" spellcheck="false" placeholder="Adını yaz">
+          <button class="btn primary" type="submit" id="login-go">Profil oluştur</button>
+        </div>
+        <p class="hint" id="login-hint">Şifre gerekmez. Bu ad kayıtlı değilse yeni profil oluşturulur.</p>
+      </form>
+      <div class="saved">
+        <h2 class="h-small">Kayıtlı profiller</h2>
+        ${profs.length ? `<ul class="plist">${profs.map(p => `
+          <li class="pitem">
+            <button class="pchip" data-id="${p.id}">
+              <span class="avatar" style="--h:${hue(p.name)}">${esc(initial(p.name))}</span>
+              <span class="pc-text"><span class="pc-name">${esc(p.name)}</span><span class="pc-meta">${p.games} oyun, ${p.wins} galibiyet</span></span>
+            </button>
+            <button class="pdel" data-del="${p.id}" aria-label="${esc(p.name)} profilini sil" title="Profili sil">×</button>
+          </li>`).join('')}</ul>` : '<p class="empty">Henüz profil yok. Yukarıya adını yazarak ilk profili oluştur.</p>'}
+      </div>
+    </div>
+  </section>`;
+  const input = $('#login-name'), hint = $('#login-hint'), go = $('#login-go');
+  input.addEventListener('input', () => {
+    const v = normName(input.value), ex = v ? findProfileByName(v) : null;
+    go.textContent = ex ? 'Giriş yap' : 'Profil oluştur';
+    hint.classList.remove('bad');
+    hint.textContent = !v ? 'Şifre gerekmez. Bu ad kayıtlı değilse yeni profil oluşturulur.'
+      : ex ? `“${ex.name}” profiline giriş yapılacak.` : `“${v}” adıyla yeni profil oluşturulacak.`;
+  });
+  $('#login-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = normName(input.value), err = validateName(v);
+    if (err) { hint.textContent = err; hint.classList.add('bad'); input.focus(); Sound.error(); return; }
+    const p = findProfileByName(v) || newProfile(v);
+    Sound.click(); login(p.id);
+  });
+  view.querySelectorAll('.pchip').forEach(b => b.addEventListener('click', () => { Sound.click(); login(b.dataset.id); }));
+  view.querySelectorAll('.pdel').forEach(b => b.addEventListener('click', () => {
+    const p = Store.data.profiles[b.dataset.del];
+    if (!p) return;
+    confirmBox({
+      title: 'Profili sil', ok: 'Profili sil', danger: true,
+      text: `“${esc(p.name)}” profili ve bütün istatistikleri bu tarayıcıdan silinecek. Bu işlem geri alınamaz.`,
+      onOk: () => { delete Store.data.profiles[p.id]; if (Store.data.current === p.id) Store.data.current = null; Store.save(); renderLogin(); toast('Profil silindi.'); },
+    });
+  }));
+  if (!TOUCH) input.focus();
+}
+
+/* ---------- lobi ---------- */
+function leaderboardHTML(myId) {
+  const list = Object.values(Store.data.profiles).sort((a, b) =>
+    (b.wins - a.wins) || ((rate(b) || 0) - (rate(a) || 0)) || (a.games - b.games) || a.name.localeCompare(b.name, 'tr'));
+  if (!list.length) return '<p class="empty">Henüz kimse oynamadı.</p>';
+  return `<div class="table-wrap"><table class="lb">
+    <thead>
+      <tr class="grp"><th colspan="6"></th><th colspan="4" class="sep">Bota karşı galibiyet</th></tr>
+      <tr><th>#</th><th class="l">Oyuncu</th><th title="Toplam oyun">Oyun</th><th title="Galibiyet">G</th><th title="Mağlubiyet">M</th><th title="Kazanma oranı">Oran</th>
+          <th class="sep">Kolay</th><th>Orta</th><th>Zor</th><th>Çok zor</th></tr>
+    </thead>
+    <tbody>${list.map((p, i) => `
+      <tr class="${p.id === myId ? 'mine' : ''}">
+        <td class="rank">${i + 1}</td>
+        <td class="l"><span class="who"><span class="avatar sm" style="--h:${hue(p.name)}">${esc(initial(p.name))}</span><span>${esc(p.name)}</span></span></td>
+        <td>${p.games}</td><td>${p.wins}</td><td>${p.losses}</td><td class="rate">${rateText(p)}</td>
+        ${LEVELS.map((L, k) => `<td class="botcol${k === 0 ? ' sep' : ''}">${p.bot[L.id].w}</td>`).join('')}
+      </tr>`).join('')}
+    </tbody></table></div>`;
+}
+function renderLobby() {
+  const me = currentProfile();
+  if (!me) { setView('login'); return; }
+  const st = Store.data.settings;
+  if (!LEVELS.some(l => l.id === st.level)) st.level = 'orta';
+  view.innerHTML = `
+  <section class="lobby">
+    <div class="lobby-head">
+      <div>
+        <h1 class="display-sm">Merhaba, ${esc(me.name)}</h1>
+        <p class="muted" style="margin:0">${me.games ? 'Bir oyun seç ya da tabloda yerine bak.' : 'İlk oyununu seç. Kurallar için “Nasıl oynanır?” düğmesine bakabilirsin.'}</p>
+      </div>
+      <dl class="mystats">
+        <div><dt>Oyun</dt><dd>${me.games}</dd></div>
+        <div><dt>Galibiyet</dt><dd>${me.wins}</dd></div>
+        <div><dt>Mağlubiyet</dt><dd>${me.losses}</dd></div>
+        <div><dt>Kazanma oranı</dt><dd>${rateText(me)}</dd></div>
+      </dl>
+    </div>
+    <div class="lobby-grid">
+      <div class="modes">
+        <section class="mode" aria-labelledby="m-bot">
+          <h2 id="m-bot">Bota karşı</h2>
+          <p class="muted">Dört seviyeden birini seç. Sen alttan, bot üstten başlar.</p>
+          <div class="levels" role="radiogroup" aria-label="Zorluk seviyesi">
+            ${LEVELS.map((L, i) => `
+            <button class="level${st.level === L.id ? ' on' : ''}" role="radio" aria-checked="${st.level === L.id}" data-level="${L.id}">
+              <span class="pips" aria-hidden="true">${[0, 1, 2, 3].map(k => `<i class="${k <= i ? 'f' : ''}"></i>`).join('')}</span>
+              <span class="lv-text"><span class="lv-name">${L.name}</span><span class="lv-desc">${L.desc}</span></span>
+              <span class="lv-wins">${me.bot[L.id].w}<small>galibiyet</small></span>
+            </button>`).join('')}
+          </div>
+          <div class="first-row">
+            <span id="first-lbl">İlk hamle</span>
+            <div class="seg" role="radiogroup" aria-labelledby="first-lbl">
+              <button data-first="0" role="radio" aria-checked="${!st.first}" class="${st.first ? '' : 'on'}">Sen</button>
+              <button data-first="1" role="radio" aria-checked="${!!st.first}" class="${st.first ? 'on' : ''}">Bot</button>
+            </div>
+          </div>
+          <button class="btn primary big" id="go-bot">Bota karşı başla</button>
+        </section>
+        <section class="mode" aria-labelledby="m-pvp">
+          <h2 id="m-pvp">İki kişi karşılıklı</h2>
+          <p class="muted">Aynı cihazda sırayla oynayın. Her oyuncu kendi profilini seçer ya da yeni bir ad girer.</p>
+          <button class="btn big" id="go-pvp">Oyuncuları seç</button>
+        </section>
+        <section class="mode" aria-labelledby="m-net">
+          <h2 id="m-net">Çevrimiçi arkadaşla oyna</h2>
+          <p class="muted">Uzaktaki arkadaşınla internet üzerinden oyna, istersen maç sırasında sesli konuşun. Biri oda oluşturur, diğeri 6 haneli kodla katılır.${me.onlineGames ? ` Çevrimiçi: ${me.onlineGames} maç, ${me.onlineWins} galibiyet.` : ''}</p>
+          <div class="net-btns"><button class="btn" id="go-host">Oda oluştur</button><button class="btn" id="go-join">Odaya katıl</button></div>
+        </section>
+      </div>
+      <section class="leader" aria-labelledby="lb-h">
+        <h2 id="lb-h">Liderlik tablosu</h2>
+        <p class="muted" style="margin:0">Galibiyet sayısına, eşitlikte kazanma oranına göre sıralanır.</p>
+        ${leaderboardHTML(me.id)}
+      </section>
+    </div>
+  </section>`;
+  view.querySelectorAll('.level').forEach(b => b.addEventListener('click', () => {
+    st.level = b.dataset.level; Store.save();
+    view.querySelectorAll('.level').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    Sound.click();
+  }));
+  view.querySelectorAll('[data-first]').forEach(b => b.addEventListener('click', () => {
+    st.first = +b.dataset.first; Store.save();
+    view.querySelectorAll('[data-first]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+  }));
+  $('#go-bot').addEventListener('click', () => startGame({ mode: 'pve', level: st.level, first: st.first ? 1 : 0, ids: [me.id] }));
+  $('#go-pvp').addEventListener('click', openPvp);
+  $('#go-host').addEventListener('click', () => openOnline('host'));
+  $('#go-join').addEventListener('click', () => openOnline('join'));
+}
+
+/* ---------- iki kişilik oyuncu seçimi ---------- */
+function openPvp() {
+  const me = currentProfile();
+  const sel = [me ? me.id : null, null];
+  const body = `
+    <div class="pvp">
+      ${[0, 1].map(k => `
+      <div class="pvp-col" data-slot="${k}">
+        <h3><span class="pawn-ico sm p${k}"></span>${k + 1}. oyuncu <small>${k === 0 ? 'alttan başlar, ilk hamle onun' : 'üstten başlar'}</small></h3>
+        <div class="pick" role="radiogroup" aria-label="${k + 1}. oyuncu profili"></div>
+        <label class="new-lbl" for="pvp-new-${k}">Ya da yeni ad yaz</label>
+        <input id="pvp-new-${k}" maxlength="18" autocomplete="off" spellcheck="false" placeholder="Yeni oyuncu adı">
+      </div>`).join('')}
+    </div>
+    <p class="form-err" id="pvp-err" role="alert"></p>
+    <div class="dlg-actions"><button class="btn quiet" data-a="no">Vazgeç</button><button class="btn primary" data-a="go">Oyunu başlat</button></div>`;
+  const m = Modal.open({ title: 'İki kişi karşılıklı', body, wide: true });
+  const W = m.wrap, err = $('#pvp-err', W), inp = k => $('#pvp-new-' + k, W);
+  function paint() {
+    const profs = sortedRecent();
+    [0, 1].forEach(k => {
+      const other = sel[1 - k], typedOther = nameKey(inp(1 - k).value);
+      $(`.pvp-col[data-slot="${k}"] .pick`, W).innerHTML = profs.length ? profs.map(p => {
+        const taken = p.id === other || (typedOther && nameKey(p.name) === typedOther);
+        const on = sel[k] === p.id;
+        return `<button class="pick-chip${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-id="${p.id}"${taken ? ' disabled title="Diğer oyuncu bu profili seçti"' : ''}>
+          <span class="avatar" style="--h:${hue(p.name)}">${esc(initial(p.name))}</span>${esc(p.name)}</button>`;
+      }).join('') : '<p class="empty">Kayıtlı profil yok. Aşağıya bir ad yaz.</p>';
+    });
+  }
+  paint();
+  W.addEventListener('click', e => {
+    const chip = e.target.closest('.pick-chip');
+    if (!chip || chip.disabled) return;
+    const k = +chip.closest('.pvp-col').dataset.slot;
+    sel[k] = sel[k] === chip.dataset.id ? null : chip.dataset.id;
+    inp(k).value = ''; err.textContent = ''; paint();
+  });
+  [0, 1].forEach(k => inp(k).addEventListener('input', () => { if (inp(k).value.trim()) sel[k] = null; err.textContent = ''; paint(); }));
+  $('[data-a=no]', W).onclick = () => m.close();
+  $('[data-a=go]', W).onclick = () => {
+    const resolved = [];
+    for (const k of [0, 1]) {
+      const typed = normName(inp(k).value);
+      if (typed) {
+        const v = validateName(typed);
+        if (v) { err.textContent = `${k + 1}. oyuncu: ${v}`; inp(k).focus(); return; }
+        const ex = findProfileByName(typed);
+        resolved.push(ex ? { id: ex.id } : { name: typed });
+      } else if (sel[k]) resolved.push({ id: sel[k] });
+      else { err.textContent = `${k + 1}. oyuncu için bir profil seç ya da ad yaz.`; return; }
+    }
+    const keyOf = r => r.id || ('yeni:' + nameKey(r.name));
+    if (keyOf(resolved[0]) === keyOf(resolved[1])) { err.textContent = 'İki oyuncu aynı profili kullanamaz.'; Sound.error(); return; }
+    const ids = resolved.map(r => r.id || newProfile(r.name).id);
+    m.close();
+    startGame({ mode: 'pvp', first: 0, ids });
+  };
+}
+
+/* ---------- oyun ---------- */
+function startGame(cfg) {
+  const profs = Store.data.profiles;
+  if (cfg.ids.some(id => !profs[id])) { toast('Profil bulunamadı.', 'bad'); setView('lobby'); return; }
+  let players = [{ kind: 'human', id: cfg.ids[0], name: profs[cfg.ids[0]].name }];
+  if (cfg.mode === 'online') {
+    const remote = { kind: 'remote', name: cfg.remoteName || 'Rakip' };
+    players = cfg.localSide === 0 ? [players[0], remote] : [remote, players[0]];
+  } else players.push(cfg.mode === 'pve' ? { kind: 'bot', name: 'Bot' } : { kind: 'human', id: cfg.ids[1], name: profs[cfg.ids[1]].name });
+  G = {
+    id: ++gameSeq, cfg, mode: cfg.mode, level: cfg.level, players,
+    state: E.newState(cfg.first), history: [], owners: {}, stats: [{ steps: 0, walls: 0 }, { steps: 0, walls: 0 }],
+    inputMode: 'pawn', orient: 0, busy: false, over: false, winner: -1, endReason: '',
+    startedAt: Date.now(), endedAt: 0, ghost: null, armed: false, hover: null, last: null, dropKey: -1,
+    localSide: cfg.mode === 'online' ? cfg.localSide : 0, netLost: false, resultModal: null,
+  };
+  App.view = 'game'; document.body.dataset.view = 'game';
+  renderHeader(); renderGameShell(); renderGame();
+  window.scrollTo(0, 0);
+  maybeBot();
+}
+function renderGameShell() {
+  view.innerHTML = `
+  <section class="game${G.mode === 'online' ? ' online' : ''}">${G.mode === 'online' ? '\n    <div class="netbar" id="netbar"></div>' : ''}
+    <div class="board-col">
+      <div class="pcard" id="pc1" data-p="1"></div>
+      <div class="board-frame"><div class="grid" id="grid"></div></div>
+      <div class="pcard" id="pc0" data-p="0"></div>
+    </div>
+    <aside class="side">
+      <div class="status" id="status" aria-live="polite"></div>
+      <div class="panel tools">
+        <div class="seg" role="radiogroup" aria-label="Hamle türü">
+          <button data-mode="pawn" role="radio">Piyon</button>
+          <button data-mode="wall" role="radio">Duvar</button>
+        </div>
+        <button class="btn rot" id="btn-rot">${ICON.rotate}<span id="rot-lbl">Duvar yönü: yatay</span></button>
+        <label class="check"><input type="checkbox" id="tg-path"><span>En kısa yolu göster</span></label>
+        <p class="keys"><kbd>R</kbd> ya da sağ tık: duvarı çevir<br><kbd>Boşluk</kbd>: piyon ve duvar arasında geç<br><kbd>Esc</kbd>: piyon moduna dön${G.mode === 'online' ? '<br><kbd>M</kbd>: mikrofonu sustur ya da aç' : ''}</p>
+      </div>
+      <div class="panel logp"><h3>Hamle geçmişi</h3><ol class="log" id="log"></ol></div>
+      <div class="side-actions" id="side-actions"></div>
+    </aside>
+  </section>`;
+  const grid = $('#grid');
+  let h = '';
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+    h += `<div class="cell${r === 0 ? ' goal0' : ''}${r === 8 ? ' goal1' : ''}" data-i="${r * 9 + c}" style="${box(c * B.unit, r * B.unit, B.cell, B.cell)}"></div>`;
+  }
+  for (let c = 0; c < 9; c++) h += `<span class="lbl x" style="left:${pct(c * B.unit + B.cell / 2)}">${LET[c]}</span>`;
+  for (let r = 0; r < 9; r++) h += `<span class="lbl y" style="top:${pct(r * B.unit + B.cell / 2)}">${9 - r}</span>`;
+  h += '<div class="layer" id="lyr-paths"></div><div class="layer" id="lyr-walls"></div><div class="ghost" id="ghost" hidden></div><div class="pawn p0" id="pawn0"></div><div class="pawn p1" id="pawn1"></div>';
+  grid.innerHTML = h;
+  bindBoard(grid);
+  view.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { if (canAct()) setMode(b.dataset.mode); }));
+  $('#btn-rot').addEventListener('click', () => { if (canAct()) rotate(); });
+  const tp = $('#tg-path');
+  tp.checked = !!Store.data.settings.showPath;
+  tp.addEventListener('change', () => { Store.data.settings.showPath = tp.checked; Store.save(); renderBoard(); renderCards(); });
+  $('#side-actions').addEventListener('click', e => {
+    const a = e.target.closest('[data-act]');
+    if (!a) return;
+    if (a.dataset.act === 'resign') resign();
+    else if (a.dataset.act === 'lobby') leaveGame();
+    else if (a.dataset.act === 'again') { if (G.mode === 'online') Online.requestRematch(); else startGame(G.cfg); }
+  });
+  if (G.mode === 'online') $('#netbar').addEventListener('click', onNetbarClick);
+}
+function renderGame() { renderBoard(); renderCards(); renderStatus(); renderTools(); renderLog(); renderActions(); renderNetBar(); }
+const humanTurn = () => G && !G.over && !G.busy && !G.netLost && G.players[G.state.turn].kind === 'human';
+const canAct = () => humanTurn() && !Modal.isOpen && App.view === 'game';
+
+function renderBoard() {
+  const grid = $('#grid');
+  if (!grid || !G) return;
+  const s = G.state, p = s.turn, human = humanTurn();
+  grid.style.setProperty('--pc', `var(--p${p})`);
+  grid.classList.toggle('wallmode', human && G.inputMode === 'wall');
+  const tg = new Set(human && G.inputMode === 'pawn' ? E.pawnMoves(s, p) : []);
+  const from = G.last && G.last.kind === 'move' ? G.last.from : -1;
+  if (from >= 0) grid.style.setProperty('--fc', `var(--p${G.last.p})`);
+  grid.querySelectorAll('.cell').forEach(el => {
+    const i = +el.dataset.i;
+    el.classList.toggle('tgt', tg.has(i));
+    el.classList.toggle('from', i === from);
+  });
+  for (let k = 0; k < 2; k++) {
+    const el = $('#pawn' + k), r = pawnRect(B, s.pos[k]);
+    el.style.left = pct(r[0]); el.style.top = pct(r[1]); el.style.width = pct(r[2]); el.style.height = pct(r[3]);
+    el.classList.toggle('active', !G.over && p === k);
+  }
+  let wh = '';
+  for (let o = 0; o < 2; o++) for (let i = 0; i < 64; i++) {
+    if (!(o ? s.v[i] : s.h[i])) continue;
+    const key = o * 64 + i, last = G.last && G.last.kind === 'wall' && G.last.key === key;
+    const owner = G.owners[key];
+    wh += `<div class="wall ${o ? 'v' : 'h'}${last ? ' last' : ''}${G.dropKey === key ? ' drop' : ''}" style="${box(...wallRect(B, i >> 3, i & 7, o))};--oc:${owner === undefined ? 'transparent' : `var(--p${owner})`}"></div>`;
+  }
+  $('#lyr-walls').innerHTML = wh;
+  G.dropKey = -1;
+  let ph = '';
+  if (Store.data.settings.showPath) {
+    for (let k = 0; k < 2; k++) {
+      const path = E.shortestPath(s, s.pos[k], E.GOAL[k]);
+      if (!path) continue;
+      const sz = B.cell * 0.2, off = k === 0 ? 0.3 : 0.7;
+      for (let j = 1; j < path.length; j++) {
+        const i = path[j], r = Math.floor(i / 9), c = i % 9;
+        ph += `<div class="pdot p${k}" style="${box(c * B.unit + B.cell * off - sz / 2, r * B.unit + B.cell * off - sz / 2, sz, sz)}"></div>`;
+      }
+    }
+  }
+  $('#lyr-paths').innerHTML = ph;
+  if (!(human && G.inputMode === 'wall')) hideGhost();
+}
+function renderCards() {
+  if (!G) return;
+  const s = G.state;
+  for (let p = 0; p < 2; p++) {
+    const el = $('#pc' + p), pl = G.players[p], left = s.walls[p];
+    const active = !G.over && s.turn === p;
+    const tag = pl.kind === 'bot' ? `${levelName(G.level)} seviye` : pl.kind === 'remote' ? 'rakip' : (G.mode === 'pve' || G.mode === 'online' ? 'sen' : `${p + 1}. oyuncu`);
+    let sub = '';
+    if (G.over) sub = G.winner === p ? '<span class="turn">Kazandı</span>' : '';
+    else if (active) sub = pl.kind === 'bot' ? (G.busy ? '<span class="turn thinking">Düşünüyor</span>' : '') : pl.kind === 'remote' ? (G.netLost ? '' : '<span class="turn thinking">Hamle bekleniyor</span>') : '<span class="turn">Sırada</span>';
+    if (G.mode === 'online' && pl.kind === 'human') sub += `<span class="goal-badge">Hedefin: ${p === 0 ? 'üst' : 'alt'} kenar</span>`;
+    if (Store.data.settings.showPath) sub += `<span class="pc-dist">Hedefe <b>${E.dist(s, s.pos[p], E.GOAL[p])}</b> adım</span>`;
+    el.className = 'pcard' + (active ? ' active' : '') + (G.mode === 'online' && Voice.talking[p] ? ' talking' : '');
+    el.innerHTML = `
+      <span class="pawn-ico p${p}" aria-hidden="true"></span>
+      <div class="pc-main">
+        <div class="pc-name"><b>${esc(pl.name)}</b><span class="pc-tag">${tag}</span></div>
+        <div class="pc-sub">${sub}</div>
+      </div>
+      <div class="tray" role="img" aria-label="Kalan duvar: ${left}">${Array.from({ length: 10 }, (_, k) => `<i class="${k < left ? '' : 'used'}"></i>`).join('')}</div>
+      <div class="pc-count"><b>${left}</b><small>duvar</small></div>`;
+  }
+}
+function renderStatus() {
+  const el = $('#status');
+  if (!el || !G) return;
+  const s = G.state, p = s.turn, pl = G.players[p];
+  let main, sub, ico = p;
+  if (G.over) {
+    ico = G.winner;
+    main = `${esc(G.players[G.winner].name)} kazandı`;
+    sub = G.endReason === 'resign' ? `${esc(G.players[1 - G.winner].name)} pes etti.` : 'Karşı kenara ilk o ulaştı.';
+  } else if (G.netLost) {
+    main = 'Bağlantı kesildi';
+    sub = 'Rakiple bağlantı koptu. Oyun yarıda kaldı ve sonucu kaydedilmedi.';
+  } else if (pl.kind === 'remote') {
+    main = 'Rakibin hamlesi <span class="thinking">bekleniyor</span>';
+    sub = `${esc(pl.name)} düşünüyor. Bu sırada tahtayı inceleyebilirsin.`;
+  } else if (pl.kind === 'bot') {
+    main = '<span class="thinking">Bot düşünüyor</span>';
+    sub = `${levelName(G.level)} seviye. Bu sırada tahtayı inceleyebilirsin.`;
+  } else {
+    main = G.mode === 'pve' || G.mode === 'online' ? 'Sıra sende' : `Sıradaki: ${esc(pl.name)}`;
+    if (G.inputMode === 'pawn') sub = TOUCH ? 'Vurgulanan karelerden birine dokun.' : 'Vurgulanan karelerden birine tıkla.';
+    else if (G.ghost && !G.ghost.ok) sub = `<span class="bad">${esc(G.ghost.reason)}.</span>`;
+    else sub = TOUCH ? 'Önizlemek için oluğa dokun, yerleştirmek için aynı yere tekrar dokun.'
+                     : 'Duvarı oluğa getir ve tıkla. Yeşil geçerli, kırmızı geçersiz.';
+  }
+  el.innerHTML = `<span class="pawn-ico p${ico}" aria-hidden="true"></span><div><div class="st-main">${main}</div><div class="st-sub">${sub}</div></div>`;
+}
+function renderTools() {
+  if (!G) return;
+  const act = humanTurn(), noWalls = G.state.walls[G.state.turn] <= 0;
+  view.querySelectorAll('[data-mode]').forEach(b => {
+    const on = b.dataset.mode === G.inputMode;
+    b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+    b.disabled = !act || (b.dataset.mode === 'wall' && noWalls);
+  });
+  $('#btn-rot').disabled = !act || noWalls;
+  $('#rot-lbl').textContent = 'Duvar yönü: ' + (G.orient ? 'dikey' : 'yatay');
+}
+function renderLog() {
+  const ol = $('#log');
+  if (!ol || !G) return;
+  if (!G.history.length) { ol.innerHTML = '<li class="empty">Henüz hamle yok.</li>'; return; }
+  ol.innerHTML = G.history.map((h, i) => `<li><span class="n">${i + 1}</span><span class="dot p${h.p}"></span><span class="who">${esc(G.players[h.p].name)}</span><span class="what">${h.text}</span></li>`).join('');
+  ol.scrollTop = ol.scrollHeight;
+}
+function renderActions() {
+  const el = $('#side-actions');
+  if (!el || !G) return;
+  if (G.mode === 'online') {
+    if (G.netLost) el.innerHTML = '<button class="btn primary" data-act="lobby" style="grid-column:1 / -1">Lobiye dön</button>';
+    else if (G.over) el.innerHTML = `<button class="btn primary" data-act="again"${Online.rematch === 'sent' ? ' disabled' : ''}>${rematchLabel()}</button><button class="btn" data-act="lobby">Odadan çık</button>`;
+    else el.innerHTML = '<button class="btn danger" data-act="resign">Pes et</button><button class="btn" data-act="lobby">Odadan çık</button>';
+    return;
+  }
+  el.innerHTML = G.over
+    ? '<button class="btn primary" data-act="again">Tekrar oyna</button><button class="btn" data-act="lobby">Lobiye dön</button>'
+    : '<button class="btn danger" data-act="resign">Pes et</button><button class="btn" data-act="lobby">Lobiye dön</button>';
+}
+
+/* ---------- tahta etkileşimi ---------- */
+function boardXY(e) {
+  const rc = $('#grid').getBoundingClientRect();
+  return [(e.clientX - rc.left) / rc.width * 100, (e.clientY - rc.top) / rc.height * 100];
+}
+// En yakın kesişim noktası = duvarın ortası
+function anchorAt(e) {
+  const [x, y] = boardXY(e), cl = v => Math.max(0, Math.min(7, v));
+  return { c: cl(Math.round((x + B.gap / 2) / B.unit) - 1), r: cl(Math.round((y + B.gap / 2) / B.unit) - 1) };
+}
+function cellAt(e) {
+  const [x, y] = boardXY(e), cl = v => Math.max(0, Math.min(8, v));
+  return cl(Math.floor((y + B.gap / 2) / B.unit)) * 9 + cl(Math.floor((x + B.gap / 2) / B.unit));
+}
+function bindBoard(grid) {
+  let down = null;
+  grid.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+  grid.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || !G) return;
+    G.hover = anchorAt(e);
+    if (!canAct() || G.inputMode !== 'wall') { hideGhost(); return; }
+    showGhost(G.hover.r, G.hover.c, G.orient);
+  });
+  grid.addEventListener('pointerleave', e => {
+    if (e.pointerType !== 'mouse' || !G) return;
+    G.hover = null;
+    if (G.ghost) { hideGhost(); renderStatus(); }
+  });
+  grid.addEventListener('pointerup', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const moved = down && (Math.abs(e.clientX - down.x) > 12 || Math.abs(e.clientY - down.y) > 12);
+    down = null;
+    if (moved || !canAct()) return;
+    const s = G.state, p = s.turn;
+    if (G.inputMode === 'pawn') {
+      const i = cellAt(e);
+      if (E.pawnMoves(s, p).includes(i)) applyMove(i);
+      return;
+    }
+    const a = anchorAt(e);
+    if (e.pointerType === 'mouse') { placeWall(a.r, a.c, G.orient); return; }
+    const gh = G.ghost;
+    if (gh && G.armed && gh.r === a.r && gh.c === a.c && gh.o === G.orient) placeWall(a.r, a.c, G.orient);
+    else { showGhost(a.r, a.c, G.orient); G.armed = true; }
+  });
+  grid.addEventListener('contextmenu', e => { e.preventDefault(); if (canAct()) rotate(); });
+}
+function showGhost(r, c, o) {
+  const s = G.state, key = `${r},${c},${o},${G.history.length}`;
+  const changed = !G.ghost || G.ghost.key !== key;
+  if (changed) {
+    const reason = E.checkWall(s, s.turn, r, c, o);
+    G.ghost = { r, c, o, ok: !reason, reason, key };
+    G.armed = false;
+  }
+  const el = $('#ghost');
+  el.className = `ghost ${o ? 'v' : 'h'} ${G.ghost.ok ? 'ok' : 'bad'}`;
+  el.style.cssText = box(...wallRect(B, r, c, o));
+  el.hidden = false;
+  if (changed) renderStatus();
+}
+function hideGhost() {
+  const el = $('#ghost');
+  if (el) el.hidden = true;
+  if (G) { G.ghost = null; G.armed = false; }
+}
+function placeWall(r, c, o) {
+  const s = G.state, reason = E.checkWall(s, s.turn, r, c, o);
+  if (reason) { Sound.error(); toast(reason + '.', 'bad'); showGhost(r, c, o); return; }
+  applyMove(E.wallMove(r, c, o));
+}
+function setMode(m) {
+  if (!G || G.over) return;
+  if (m === 'wall' && G.state.walls[G.state.turn] <= 0) { Sound.error(); toast('Duvarın kalmadı. Piyonunu oynat.', 'bad'); return; }
+  G.inputMode = m; hideGhost();
+  renderBoard(); renderTools(); renderStatus();
+  if (m === 'wall' && G.hover && !TOUCH) showGhost(G.hover.r, G.hover.c, G.orient);
+}
+function rotate() {
+  G.orient ^= 1;
+  renderTools();
+  if (G.inputMode !== 'wall') { setMode('wall'); return; }
+  if (G.ghost) showGhost(G.ghost.r, G.ghost.c, G.orient);
+  else if (G.hover && !TOUCH) showGhost(G.hover.r, G.hover.c, G.orient);
+}
+
+/* ---------- hamle akışı ---------- */
+function applyMove(m) {
+  if (!G || G.over) return;
+  const s = G.state, p = s.turn;
+  if (m === -1) {
+    s.turn = 1 - p; s.ply++;
+    G.history.push({ p, kind: 'pass', text: 'Hamle yapamadı, sıra geçti' });
+    G.last = null;
+    if (G.mode === 'online' && G.players[p].kind === 'human') netSendMove(-1, G.history.length - 1);
+    afterMove(); return;
+  }
+  if (!E.isLegal(s, m)) { Sound.error(); return; }
+  let entry;
+  if (m < E.WALL_BASE) {
+    const from = s.pos[p], dr = Math.abs(E.ROW[m] - E.ROW[from]), dc = Math.abs(E.COL[m] - E.COL[from]);
+    const jump = dr === 2 || dc === 2, diag = dr === 1 && dc === 1;
+    entry = { p, kind: 'move', from, to: m, text: `${cellName(from)} → ${cellName(m)}${jump ? '<em>atlama</em>' : diag ? '<em>çapraz</em>' : ''}` };
+    G.stats[p].steps++; Sound.move();
+  } else {
+    const w = E.decodeWall(m), key = w.o * 64 + w.r * 8 + w.c;
+    entry = { p, kind: 'wall', key, text: `${w.o ? 'Dikey' : 'Yatay'} duvar ${wallName(w.r, w.c)}` };
+    G.owners[key] = p; G.dropKey = key; G.stats[p].walls++; Sound.wall();
+  }
+  E.make(s, m);
+  G.history.push(entry); G.last = entry;
+  if (G.mode === 'online' && G.players[p].kind === 'human') netSendMove(m, G.history.length - 1);
+  afterMove();
+}
+function afterMove() {
+  const s = G.state;
+  hideGhost();
+  if (s.winner >= 0) { finishGame(s.winner, 'goal'); return; }
+  const np = s.turn, npl = G.players[np];
+  if (npl.kind === 'human' && (G.mode === 'pvp' || s.walls[np] === 0)) G.inputMode = 'pawn';
+  renderGame();
+  if (npl.kind === 'human' && !E.hasLegalMove(s, np)) {
+    toast(`${npl.name} hamle yapamıyor, sıra geçiyor.`);
+    const gid = G.id;
+    setTimeout(() => { if (G && G.id === gid && !G.over) applyMove(-1); }, 700);
+    return;
+  }
+  if (npl.kind === 'human' && G.inputMode === 'wall' && G.hover && !TOUCH) showGhost(G.hover.r, G.hover.c, G.orient);
+  maybeBot();
+}
+function maybeBot() {
+  if (!G || G.over) return;
+  const p = G.state.turn;
+  if (G.players[p].kind !== 'bot') return;
+  G.busy = true;
+  renderGame();
+  const gid = G.id, t0 = performance.now();
+  const minDelay = { kolay: 450, orta: 550, zor: 650, usta: 450 }[G.level] || 500;
+  const recent = G.history.filter(h => h.p === p && h.kind === 'move').slice(-4).map(h => h.from);
+  Bot.request(E.serialize(G.state), G.level, recent).then(res => {
+    const wait = Math.max(0, minDelay - (performance.now() - t0));
+    setTimeout(() => {
+      if (!G || G.id !== gid || G.over) return;
+      G.busy = false;
+      let m = res ? res.move : null;
+      if (m !== -1 && (m == null || !E.isLegal(G.state, m))) {
+        const fb = E.chooseMove(G.state, 'orta');
+        m = fb.move;
+      }
+      applyMove(m);
+    }, wait);
+  });
+}
+function finishGame(winner, reason) {
+  if (!G || G.over) return;
+  G.over = true; G.busy = false; G.winner = winner; G.endReason = reason; G.endedAt = Date.now();
+  recordResult(winner);
+  renderGame();
+  const humanLost = (G.mode === 'pve' && winner === 1) || (G.mode === 'online' && winner !== G.localSide);
+  setTimeout(() => (humanLost ? Sound.lose() : Sound.win()), reason === 'goal' ? 260 : 0);
+  const gid = G.id;
+  setTimeout(() => { if (G && G.id === gid && App.view === 'game') showResult(); }, reason === 'goal' ? 750 : 150);
+}
+function recordResult(winner) {
+  const profs = Store.data.profiles;
+  G.players.forEach((pl, i) => {
+    if (pl.kind !== 'human' || !profs[pl.id]) return;
+    const pr = fixProfile(profs[pl.id]), won = i === winner;
+    pr.games++; if (won) pr.wins++; else pr.losses++;
+    pr.last = Date.now();
+    if (G.mode === 'pve') { pr.bot[G.level].g++; if (won) pr.bot[G.level].w++; }
+    else if (G.mode === 'online') { pr.onlineGames++; if (won) pr.onlineWins++; }
+    else { pr.pvpGames++; if (won) pr.pvpWins++; }
+  });
+  Store.save();
+}
+function showResult() {
+  const w = G.winner, s = G.state, humanLost = G.mode === 'pve' && w === 1;
+  const title = humanLost ? 'Bot kazandı' : `${esc(G.players[w].name)} kazandı`;
+  const lead = G.endReason === 'resign'
+    ? `${esc(G.players[1 - w].name)} pes etti.`
+    : humanLost ? 'Bot karşı kenara senden önce ulaştı. Bir daha dene.'
+    : G.mode === 'online' && w !== G.localSide ? `${esc(G.players[w].name)} karşı kenara senden önce ulaştı.` : `${esc(G.players[w].name)} karşı kenara ilk ulaşan oldu.`;
+  const online = G.mode === 'online';
+  const d = [0, 1].map(k => E.dist(s, s.pos[k], E.GOAL[k]));
+  const body = `
+    <div class="result">
+      <div class="result-crest" aria-hidden="true"><span class="pawn-ico big p${w}"></span></div>
+      <p class="result-lead">${lead}</p>
+      <dl class="result-totals">
+        <div><dt>Toplam hamle</dt><dd>${G.history.length}</dd></div>
+        <div><dt>Süre</dt><dd>${fmtDur(G.endedAt - G.startedAt)}</dd></div>
+        ${G.mode === 'pve' ? `<div><dt>Seviye</dt><dd>${levelName(G.level)}</dd></div>` : ''}
+      </dl>
+      <table class="result-table">
+        <thead><tr><th></th>${[0, 1].map(k => `<th><span class="pawn-ico sm p${k}"></span>${esc(G.players[k].name)}</th>`).join('')}</tr></thead>
+        <tbody>
+          <tr><th>Piyon hamlesi</th><td>${G.stats[0].steps}</td><td>${G.stats[1].steps}</td></tr>
+          <tr><th>Kullanılan duvar</th><td>${G.stats[0].walls}</td><td>${G.stats[1].walls}</td></tr>
+          <tr><th>Hedefe kalan adım</th><td>${d[0]}</td><td>${d[1]}</td></tr>
+        </tbody>
+      </table>
+      ${online ? '<p class="rm-status" id="rm-status"></p>' : ''}
+      <div class="dlg-actions"><button class="btn" data-a="lobby">${online ? 'Odadan çık' : 'Lobiye dön'}</button><button class="btn primary" data-a="again" id="${online ? 'rm-btn' : 'again-btn'}" data-autofocus>Tekrar oyna</button></div>
+    </div>`;
+  const m = Modal.open({ title, body, onClose: () => { if (G && G.resultModal === m) G.resultModal = null; } });
+  G.resultModal = m;
+  $('[data-a=lobby]', m.wrap).onclick = () => { m.close(); goLobby(); };
+  $('[data-a=again]', m.wrap).onclick = () => { if (online) { Online.requestRematch(); return; } m.close(); startGame(G.cfg); };
+  if (online) updateRematchUI();
+}
+function resign() {
+  if (!G || G.over) return;
+  const loser = G.mode === 'pve' ? 0 : G.mode === 'online' ? G.localSide : G.state.turn;
+  confirmBox({
+    title: 'Pes et', ok: 'Pes et', danger: true,
+    text: `${esc(G.players[loser].name)} oyunu bırakacak. Bu oyun mağlubiyet olarak kaydedilir.`,
+    onOk: () => {
+      if (!G || G.over || G.netLost) return;
+      if (G.mode === 'online') Online.send({ type: 'RESIGN', match: Online.match });
+      finishGame(1 - loser, 'resign');
+    },
+  });
+}
+function goLobby() { if (Online.active()) Online.leave(); G = null; setView('lobby'); }
+function leaveGame() {
+  if (G && G.mode === 'online' && !G.over && !G.netLost) {
+    confirmBox({ title: 'Odadan çık', ok: 'Odadan çık', text: 'Oyun yarıda kalacak ve sonucu kaydedilmeyecek. Rakibine odadan çıktığın bildirilir.', onOk: goLobby });
+    return;
+  }
+  if (!G || G.over || G.netLost || !G.history.length) { goLobby(); return; }
+  confirmBox({ title: 'Lobiye dön', ok: 'Lobiye dön', text: 'Oyun yarıda kalacak ve sonucu kaydedilmeyecek.', onOk: goLobby });
+}
+
+/* =====================================================================
+   ÇEVRİMİÇİ MOD (PeerJS / WebRTC, sunucusuz P2P)
+   Oyun motoruna dokunmaz: yalnızca karşıdan gelen hamleleri applyMove()'a besler,
+   yerel hamleleri karşıya iletir. Paketler JSON nesneleridir:
+     HELLO {v,name,role} · MOVE {row,col,seq,match} · WALL {row,col,dir:'H'|'V',seq,match}
+     PASS {seq,match} · RESIGN {match} · VOICE_STATE {state:'on'|'muted'|'off'}
+     REMATCH_REQUEST {match} · REMATCH_ACCEPT {match} · LEAVE · PING
+     SYNC_REQUEST / SYNC (yalnızca beklenmedik uyumsuzlukta) · FULL (oda dolu)
+   ===================================================================== */
+const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+const NET_PROTO = 1;
+const NET_ERR = 'Bağlantı sunucusuna ulaşılamadı. İnternet bağlantını kontrol et ve oyunu HTTPS adresinden (ör. GitHub Pages) açtığından emin ol.';
+let peerLibPromise = null;
+function loadPeerJS() {
+  const ready = () => window.Peer || (window.peerjs && window.peerjs.Peer) || null;
+  if (ready()) return Promise.resolve(ready());
+  if (peerLibPromise) return peerLibPromise;
+  peerLibPromise = new Promise((resolve, reject) => {
+    const sc = document.createElement('script');
+    sc.src = PEERJS_URL; sc.async = true;
+    sc.onload = () => { const P = ready(); if (P) resolve(P); else { peerLibPromise = null; reject(new Error('peerjs')); } };
+    sc.onerror = () => { peerLibPromise = null; sc.remove(); reject(new Error('peerjs')); };
+    document.head.appendChild(sc);
+  });
+  return peerLibPromise;
+}
+const localSide = () => (Online.role === 'host' ? 0 : 1);
+
+const Online = {
+  PREFIX: 'koridor-oyun-v1-',
+  token: 0, peer: null, conn: null, role: null, code: '', remoteId: '', remoteName: '',
+  state: 'idle',            // idle | loading | waiting | connecting | playing | lost | error
+  error: '', started: false, leaving: false, match: 1, rematch: null, helloSent: false,
+  lastSeen: 0, hbTimer: 0, joinTimer: 0, modal: null, lostModal: null,
+
+  active() { return this.state !== 'idle'; },
+  send(msg) {
+    const c = this.conn;
+    if (!c || !c.open) return false;
+    try { c.send(msg); return true; } catch (e) { return false; }
+  },
+  // Bağlantıyı ve sesi kapatır; ekranda gösterilecek bilgiler (oda kodu, rakip adı) kalır.
+  teardown() {
+    this.token++;
+    clearInterval(this.hbTimer); clearTimeout(this.joinTimer);
+    Voice.stop(false, true);
+    const conn = this.conn, peer = this.peer;
+    this.conn = null; this.peer = null;
+    try { if (conn) conn.close(); } catch (e) {}
+    try { if (peer) peer.destroy(); } catch (e) {}
+  },
+  reset() {
+    this.teardown();
+    Object.assign(this, { role: null, code: '', remoteId: '', remoteName: '', state: 'idle', error: '', started: false,
+                          leaving: false, match: 1, rematch: null, helloSent: false, lostModal: null });
+  },
+  // Rakibe haber verip odadan çık (LEAVE paketinin gitmesi için kapatma kısa süre ertelenir)
+  leave() {
+    if (!this.active()) return;
+    this.leaving = true;
+    this.send({ type: 'LEAVE' });
+    if (Voice.stream || Voice.call) Voice.stop(false, true);
+    const conn = this.conn, peer = this.peer;
+    this.conn = null; this.peer = null;
+    setTimeout(() => {
+      try { if (conn) conn.close(); } catch (e) {}
+      try { if (peer) peer.destroy(); } catch (e) {}
+    }, 300);
+    this.reset();
+  },
+
+  /* ----- oda oluştur (ev sahibi, 1. oyuncu) ----- */
+  async host() {
+    this.reset();
+    this.role = 'host'; this.state = 'loading'; this.ui();
+    const token = this.token;
+    let PeerCls;
+    try { PeerCls = await loadPeerJS(); }
+    catch (e) { if (token === this.token) this.fail('Çevrimiçi mod için gereken PeerJS kütüphanesi yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.'); return; }
+    if (token !== this.token) return;
+    const open = attempt => {
+      const code = String(100000 + Math.floor(Math.random() * 900000));
+      let peer;
+      try { peer = new PeerCls(this.PREFIX + code, { debug: 1 }); }
+      catch (e) { this.fail('Bu tarayıcı çevrimiçi oyun için gereken WebRTC özelliğini desteklemiyor.'); return; }
+      this.peer = peer;
+      peer.on('open', () => {
+        if (token !== this.token || this.peer !== peer) return;
+        this.code = code; this.state = 'waiting'; this.ui();
+      });
+      peer.on('connection', conn => { if (token === this.token && this.peer === peer) this.incoming(conn); });
+      peer.on('call', call => { if (token === this.token) Voice.incoming(call); else { try { call.close(); } catch (e) {} } });
+      peer.on('disconnected', () => this.signalLost(peer, token));
+      peer.on('error', err => {
+        if (token !== this.token || this.peer !== peer) return;
+        if (err && err.type === 'unavailable-id' && attempt < 6 && !this.started) {   // kod çakıştı: yenisini dene
+          try { peer.destroy(); } catch (e) {}
+          open(attempt + 1); return;
+        }
+        this.peerError(err);
+      });
+    };
+    open(0);
+  },
+  incoming(conn) {
+    if (this.conn) {   // oda dolu: üçüncü kişiyi kibarca reddet
+      conn.on('open', () => {
+        try { conn.send({ type: 'FULL' }); } catch (e) {}
+        setTimeout(() => { try { conn.close(); } catch (e) {} }, 500);
+      });
+      return;
+    }
+    this.state = 'connecting'; this.ui();
+    this.wire(conn, this.token);
+  },
+
+  /* ----- odaya katıl (misafir, 2. oyuncu) ----- */
+  async join(code) {
+    this.reset();
+    this.role = 'guest'; this.code = code; this.state = 'loading'; this.ui();
+    const token = this.token;
+    let PeerCls;
+    try { PeerCls = await loadPeerJS(); }
+    catch (e) { if (token === this.token) this.fail('Çevrimiçi mod için gereken PeerJS kütüphanesi yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.'); return; }
+    if (token !== this.token) return;
+    let peer;
+    try { peer = new PeerCls({ debug: 1 }); }
+    catch (e) { this.fail('Bu tarayıcı çevrimiçi oyun için gereken WebRTC özelliğini desteklemiyor.'); return; }
+    this.peer = peer;
+    peer.on('open', () => {
+      if (token !== this.token || this.peer !== peer) return;
+      this.state = 'connecting'; this.ui();
+      const conn = peer.connect(this.PREFIX + code, { reliable: true, serialization: 'json', metadata: { v: NET_PROTO } });
+      this.wire(conn, token);
+      this.joinTimer = setTimeout(() => {
+        if (token === this.token && !this.started) this.fail('Bağlantı kurulamadı. Kodun doğru olduğundan ve arkadaşının oda ekranında beklediğinden emin ol.');
+      }, 20000);
+    });
+    peer.on('call', call => { if (token === this.token) Voice.incoming(call); else { try { call.close(); } catch (e) {} } });
+    peer.on('disconnected', () => this.signalLost(peer, token));
+    peer.on('error', err => { if (token === this.token && this.peer === peer) this.peerError(err); });
+  },
+
+  /* ----- veri bağlantısı ----- */
+  wire(conn, token) {
+    this.conn = conn;
+    conn.on('open', () => {
+      if (token !== this.token || this.conn !== conn) return;
+      this.remoteId = conn.peer; this.lastSeen = Date.now();
+      const me = currentProfile();
+      this.send({ type: 'HELLO', v: NET_PROTO, name: me ? me.name : 'Oyuncu', role: this.role });
+      this.helloSent = true;
+    });
+    conn.on('data', raw => {
+      if (token !== this.token || this.conn !== conn) return;
+      this.lastSeen = Date.now();
+      let d = raw;
+      if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
+      if (d && typeof d === 'object' && typeof d.type === 'string') this.onData(d);
+    });
+    conn.on('close', () => { if (token === this.token && this.conn === conn) this.lost('closed'); });
+    conn.on('error', () => { if (token === this.token && this.conn === conn) this.lost('error'); });
+  },
+  onData(d) {
+    switch (d.type) {
+      case 'HELLO': this.onHello(d); break;
+      case 'FULL': if (!this.started) this.fail('Bu oda dolu. Arkadaşından yeni bir oda oluşturmasını iste.'); break;
+      case 'PING': break;
+      case 'LEAVE': this.lost('left'); break;
+      case 'MOVE': case 'WALL': case 'PASS': onRemoteMove(d); break;
+      case 'RESIGN':
+        if (G && G.mode === 'online' && !G.over && !G.netLost && d.match === this.match) finishGame(G.localSide, 'resign');
+        break;
+      case 'VOICE_STATE': Voice.onRemoteState(d.state); break;
+      case 'REMATCH_REQUEST': this.onRematchRequest(d); break;
+      case 'REMATCH_ACCEPT': this.onRematchAccept(d); break;
+      case 'SYNC_REQUEST': if (this.role === 'host' && d.match === this.match) this.sendSync(); break;
+      case 'SYNC': this.onSync(d); break;
+    }
+  },
+  onHello(d) {
+    if (this.started) return;
+    if (d.v !== NET_PROTO) {
+      this.send({ type: 'LEAVE' });
+      this.fail('Arkadaşın oyunun farklı bir sürümünü kullanıyor. İkiniz de sayfayı yenileyip tekrar deneyin.');
+      return;
+    }
+    this.remoteName = normName(d.name) || 'Rakip';
+    this.started = true; this.state = 'playing'; this.match = 1; this.rematch = null;
+    clearTimeout(this.joinTimer);
+    this.startHeartbeat();
+    if (this.modal) { const m = this.modal; this.modal = null; m.close(); }
+    Sound.click();
+    startOnlineGame(true);
+  },
+  startHeartbeat() {
+    clearInterval(this.hbTimer);
+    this.lastSeen = Date.now();
+    this.hbTimer = setInterval(() => {
+      if (this.state !== 'playing') return;
+      this.send({ type: 'PING' });
+      if (Date.now() - this.lastSeen > 45000) this.lost('timeout');
+    }, 4000);
+  },
+  // Sinyal sunucusu bağlantısı koptu: veri kanalı sürebilir; sesli arama için yeniden bağlan
+  signalLost(peer, token) {
+    if (token !== this.token) return;
+    setTimeout(() => {
+      if (token === this.token && peer && !peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch (e) {} }
+    }, 1500);
+  },
+  peerError(err) {
+    const t = err && err.type;
+    if (this.started) {
+      if (t === 'peer-unavailable') return;
+      if (Voice.stream) toast('Bağlantı sunucusunda sorun var. Maç sürüyor ama sesli sohbet etkilenebilir.', 'bad');
+      return;
+    }
+    const msg = {
+      'peer-unavailable': 'Bu kodla açık bir oda bulunamadı. Kodu kontrol et; arkadaşının oda ekranı açık kalmalı.',
+      'browser-incompatible': 'Bu tarayıcı çevrimiçi oyun için gereken WebRTC özelliğini desteklemiyor.',
+      'unavailable-id': 'Oda kodu oluşturulamadı. Tekrar dene.',
+      'webrtc': 'WebRTC bağlantısı kurulamadı. Tekrar dene.',
+      'network': NET_ERR, 'server-error': NET_ERR, 'socket-error': NET_ERR, 'socket-closed': NET_ERR,
+      'ssl-unavailable': NET_ERR, 'disconnected': NET_ERR,
+    }[t] || `Bağlantı kurulamadı (${t || 'bilinmeyen hata'}). Tekrar dene.`;
+    this.fail(msg);
+  },
+  fail(msg) {
+    this.teardown();
+    this.state = 'error'; this.error = msg;
+    this.ui();
+    if (!this.modal) toast(msg, 'bad');
+    Sound.error();
+  },
+  lost(reason) {
+    if (this.leaving || this.state === 'idle' || this.state === 'lost' || this.state === 'error') return;
+    if (!this.started) {
+      if (this.role === 'host' && this.peer && !this.peer.destroyed && reason !== 'left') {   // katılmak üzere olan misafir koptu: beklemeye dön
+        this.conn = null; this.state = 'waiting'; this.ui(); return;
+      }
+      this.fail('Bağlantı koptu. Tekrar dene.');
+      return;
+    }
+    this.state = 'lost';
+    this.teardown();
+    if (G && G.mode === 'online') {
+      G.netLost = true; G.busy = false;
+      if (G.resultModal) { const m = G.resultModal; G.resultModal = null; m.close(); }
+      hideGhost(); renderGame();
+    }
+    Sound.error();
+    showLostModal(reason);
+  },
+
+  /* ----- tekrar oyna ----- */
+  requestRematch() {
+    if (this.state !== 'playing' || !G || G.mode !== 'online' || !G.over) return;
+    if (this.rematch === 'received') { this.send({ type: 'REMATCH_ACCEPT', match: this.match }); this.beginRematch(); return; }
+    if (this.rematch === 'sent') return;
+    this.rematch = 'sent';
+    this.send({ type: 'REMATCH_REQUEST', match: this.match });
+    updateRematchUI();
+  },
+  onRematchRequest(d) {
+    if (d.match !== this.match || !G || G.mode !== 'online' || !G.over) return;
+    if (this.rematch === 'sent') { this.send({ type: 'REMATCH_ACCEPT', match: this.match }); this.beginRematch(); return; }
+    if (this.rematch === 'received') return;
+    this.rematch = 'received';
+    updateRematchUI(); Sound.click();
+    toast(`${this.remoteName} tekrar oynamak istiyor.`);
+  },
+  onRematchAccept(d) {
+    if (d.match !== this.match || this.rematch !== 'sent') return;
+    this.beginRematch();
+  },
+  beginRematch() {
+    this.match++; this.rematch = null;
+    if (G && G.resultModal) { const m = G.resultModal; G.resultModal = null; m.close(); }
+    startOnlineGame(false);
+  },
+
+  /* ----- beklenmedik uyumsuzlukta durum eşitleme (ev sahibi esas alınır) ----- */
+  desync() {
+    if (this.role === 'host') this.sendSync();
+    else this.send({ type: 'SYNC_REQUEST', match: this.match });
+  },
+  sendSync() {
+    if (!G || G.mode !== 'online') return;
+    this.send({ type: 'SYNC', match: this.match, state: E.serialize(G.state), history: G.history.map(h => ({ p: h.p, kind: h.kind, from: h.from, to: h.to, key: h.key })),
+                owners: G.owners, stats: G.stats, over: G.over, winner: G.winner, endReason: G.endReason });
+  },
+  onSync(d) {
+    if (this.role === 'host' || !G || G.mode !== 'online' || G.netLost || d.match !== this.match || !d.state) return;
+    try {
+      const st = E.deserialize(d.state);
+      const hist = Array.isArray(d.history) ? d.history.map(syncEntry) : [];
+      const owners = {};
+      if (d.owners && typeof d.owners === 'object') for (const k of Object.keys(d.owners)) { const n = +k; if (n >= 0 && n < 128) owners[n] = d.owners[k] === 1 ? 1 : 0; }
+      const stats = [0, 1].map(i => ({ steps: (d.stats && d.stats[i] && d.stats[i].steps) | 0, walls: (d.stats && d.stats[i] && d.stats[i].walls) | 0 }));
+      G.state = st; G.history = hist; G.owners = owners; G.stats = stats;
+      G.last = hist.length && hist[hist.length - 1].kind !== 'pass' ? hist[hist.length - 1] : null;
+      hideGhost(); renderGame();
+      toast('Oyun durumu ev sahibiyle eşitlendi.');
+      if (!G.over) {
+        if (st.winner >= 0) finishGame(st.winner, 'goal');
+        else if (d.over && d.endReason === 'resign' && (d.winner === 0 || d.winner === 1)) finishGame(d.winner, 'resign');
+      }
+    } catch (e) { /* bozuk paket: yok say */ }
+  },
+
+  /* ----- oda penceresini güncelle ----- */
+  ui() {
+    const m = this.modal;
+    if (!m) return;
+    const W = m.wrap, st = $('#on-status', W);
+    if (!st) return;
+    const spin = '<span class="spin" aria-hidden="true"></span>';
+    st.className = 'on-status' + (this.state === 'error' ? ' bad' : '');
+    if ($('#on-code', W)) {
+      const live = this.state === 'waiting' || this.state === 'connecting';
+      $('#on-code', W).textContent = this.code && live ? this.code : '······';
+      $('#on-copy', W).disabled = !(this.code && live);
+      $('#on-retry', W).hidden = this.state !== 'error';
+      st.innerHTML = this.state === 'loading' ? spin + 'Bağlantı sunucusuna bağlanılıyor…'
+        : this.state === 'waiting' ? spin + 'Arkadaşının katılması bekleniyor…'
+        : this.state === 'connecting' ? spin + 'Arkadaşın bağlanıyor…'
+        : this.state === 'error' ? esc(this.error) : '';
+    } else {
+      const busy = this.state === 'loading' || this.state === 'connecting';
+      $('#on-go', W).disabled = busy; $('#on-input', W).disabled = busy;
+      st.innerHTML = busy ? spin + 'Odaya bağlanılıyor…' : this.state === 'error' ? esc(this.error) : '';
+      if (this.state === 'error') $('#on-input', W).focus();
+    }
+  },
+};
+
+function startOnlineGame(first) {
+  const me = currentProfile();
+  if (!me) { Online.leave(); setView('login'); return; }
+  const firstSide = (Online.match - 1) % 2;   // tekrar maçlarda ilk hamle sırayla el değiştirir
+  startGame({ mode: 'online', ids: [me.id], first: firstSide, localSide: localSide(), remoteName: Online.remoteName, match: Online.match, code: Online.code });
+  const starter = firstSide === localSide() ? 'İlk hamle senin.' : `İlk hamle ${Online.remoteName} oyuncusunun.`;
+  toast(first ? `${Online.remoteName} ile bağlandınız. ${starter}` : `Yeni maç başladı. ${starter}`);
+}
+function netSendMove(m, seq) {
+  const base = { seq, match: Online.match };
+  if (m === -1) { Online.send(Object.assign({ type: 'PASS' }, base)); return; }
+  if (m < E.WALL_BASE) { Online.send(Object.assign({ type: 'MOVE', row: E.ROW[m], col: E.COL[m] }, base)); return; }
+  const w = E.decodeWall(m);
+  Online.send(Object.assign({ type: 'WALL', row: w.r, col: w.c, dir: w.o ? 'V' : 'H' }, base));
+}
+// Karşıdan gelen hamle: doğrula, sonra mevcut motorla uygula (ses, geçmiş ve kazanma kontrolü applyMove'da)
+function onRemoteMove(d) {
+  if (!G || G.mode !== 'online' || G.over || G.netLost || d.match !== Online.match) return;
+  const side = 1 - G.localSide, s = G.state, int = v => Number.isInteger(v);
+  if (d.seq !== G.history.length || s.turn !== side) { if (d.seq > G.history.length || s.turn !== side) Online.desync(); return; }
+  let m;
+  if (d.type === 'PASS') m = -1;
+  else if (d.type === 'MOVE' && int(d.row) && int(d.col) && d.row >= 0 && d.row < 9 && d.col >= 0 && d.col < 9) m = d.row * 9 + d.col;
+  else if (d.type === 'WALL' && int(d.row) && int(d.col) && d.row >= 0 && d.row < 8 && d.col >= 0 && d.col < 8 && (d.dir === 'H' || d.dir === 'V')) m = E.wallMove(d.row, d.col, d.dir === 'V' ? 1 : 0);
+  else return;
+  if (m === -1 ? E.hasLegalMove(s, side) : !E.isLegal(s, m)) { Online.desync(); return; }
+  applyMove(m);
+}
+function syncEntry(h) {
+  const p = h && h.p === 1 ? 1 : 0, ok = v => Number.isInteger(v) && v >= 0;
+  if (h && h.kind === 'move' && ok(h.from) && ok(h.to) && h.from < 81 && h.to < 81) {
+    const dr = Math.abs(E.ROW[h.to] - E.ROW[h.from]), dc = Math.abs(E.COL[h.to] - E.COL[h.from]);
+    return { p, kind: 'move', from: h.from, to: h.to, text: `${cellName(h.from)} → ${cellName(h.to)}${dr === 2 || dc === 2 ? '<em>atlama</em>' : dr === 1 && dc === 1 ? '<em>çapraz</em>' : ''}` };
+  }
+  if (h && h.kind === 'wall' && ok(h.key) && h.key < 128) {
+    const o = h.key >> 6, r = (h.key & 63) >> 3, c = h.key & 7;
+    return { p, kind: 'wall', key: h.key, text: `${o ? 'Dikey' : 'Yatay'} duvar ${wallName(r, c)}` };
+  }
+  return { p, kind: 'pass', text: 'Hamle yapamadı, sıra geçti' };
+}
+const rematchLabel = () => Online.rematch === 'received' ? 'Kabul et, tekrar oyna' : Online.rematch === 'sent' ? 'Onay bekleniyor' : 'Tekrar oyna';
+function updateRematchUI() {
+  if (!G || G.mode !== 'online') return;
+  renderActions();
+  const b = document.getElementById('rm-btn'), st = document.getElementById('rm-status');
+  if (b) { b.textContent = rematchLabel(); b.disabled = Online.rematch === 'sent' || Online.state !== 'playing'; }
+  if (st) st.textContent = Online.state !== 'playing' ? 'Rakiple bağlantı kesildi.'
+    : Online.rematch === 'received' ? `${Online.remoteName} tekrar oynamak istiyor.`
+    : Online.rematch === 'sent' ? 'Rakibinin onayı bekleniyor…'
+    : 'İkiniz de “Tekrar oyna” derseniz aynı odada yeni maç başlar.';
+}
+function showLostModal(reason) {
+  if (Online.lostModal) return;
+  const who = esc(Online.remoteName || 'Rakibin');
+  const title = reason === 'left' ? 'Rakibin odadan ayrıldı' : 'Rakibin bağlantısı kesildi';
+  const why = reason === 'left' ? `${who} odadan çıktı.`
+    : reason === 'timeout' ? `${who} oyuncusundan 45 saniyedir haber alınamıyor.`
+    : `${who} ile bağlantı koptu.`;
+  const rest = G && G.over ? 'Biten maçın sonucu profiline kaydedildi. Yeniden oynamak için yeni bir oda oluşturun.'
+    : 'Oyun yarıda kaldı ve sonucu kaydedilmedi.';
+  const m = Modal.open({
+    title, body: `<p>${why} ${rest}</p><div class="dlg-actions"><button class="btn quiet" data-a="stay">Tahtada kal</button><button class="btn primary" data-a="lobby" data-autofocus>Lobiye dön</button></div>`,
+    onClose: () => { if (Online.lostModal === m) Online.lostModal = null; },
+  });
+  Online.lostModal = m;
+  $('[data-a=stay]', m.wrap).onclick = () => m.close();
+  $('[data-a=lobby]', m.wrap).onclick = () => { m.close(); goLobby(); };
+}
+async function copyText(text) {
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; } } catch (e) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove();
+    return ok;
+  } catch (e) { return false; }
+}
+// Lobi: "Oda oluştur" / "Odaya katıl" penceresi
+function openOnline(kind) {
+  if (!currentProfile()) return;
+  Online.reset();
+  const body = kind === 'host' ? `
+    <p>Bir oda kodu oluşturulur. Kodu arkadaşına gönder; o “Odaya katıl” deyip kodu girsin. Sen alttan, sarı piyonla oynarsın.</p>
+    <div class="room-code" id="on-code" aria-live="polite">······</div>
+    <button class="btn" id="on-copy" style="width:100%" disabled>Oda kodunu kopyala</button>
+    <p class="on-status" id="on-status" role="status"></p>
+    <div class="dlg-actions"><button class="btn quiet" data-a="no">Vazgeç</button><button class="btn primary" id="on-retry" hidden>Tekrar dene</button></div>`
+    : `
+    <p>Arkadaşından aldığın 6 haneli oda kodunu yaz. Sen üstten, mavi piyonla oynarsın.</p>
+    <form id="on-form" class="input-row" novalidate>
+      <input id="on-input" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" spellcheck="false" placeholder="482915" aria-label="Oda kodu">
+      <button class="btn primary" type="submit" id="on-go">Bağlan</button>
+    </form>
+    <p class="on-status" id="on-status" role="status"></p>
+    <div class="dlg-actions"><button class="btn quiet" data-a="no">Vazgeç</button></div>`;
+  const m = Modal.open({
+    title: kind === 'host' ? 'Oda oluştur' : 'Odaya katıl', body,
+    onClose: () => { if (Online.modal === m) Online.modal = null; if (!Online.started) Online.reset(); },
+  });
+  Online.modal = m;
+  const W = m.wrap;
+  $('[data-a=no]', W).onclick = () => m.close();
+  if (kind === 'host') {
+    $('#on-copy', W).onclick = async () => {
+      const ok = await copyText(Online.code);
+      toast(ok ? 'Oda kodu kopyalandı.' : `Kopyalanamadı. Kodu arkadaşına elle yaz: ${Online.code}`, ok ? '' : 'bad');
+    };
+    $('#on-retry', W).onclick = () => Online.host();
+    Online.host();
+  } else {
+    const inp = $('#on-input', W);
+    inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); });
+    $('#on-form', W).addEventListener('submit', e => {
+      e.preventDefault();
+      const code = inp.value.trim();
+      if (!/^\d{6}$/.test(code)) {
+        const st = $('#on-status', W); st.className = 'on-status bad'; st.textContent = 'Oda kodu 6 rakamdan oluşur.';
+        Sound.error(); inp.focus(); return;
+      }
+      Online.join(code);
+    });
+  }
+}
+
+/* =====================================================================
+   OYUN İÇİ SESLİ SOHBET (aynı Peer nesnesi üzerinden WebRTC ses araması)
+   Aramayı her zaman ev sahibi başlatır (iki taraf da sesli sohbetteyken); misafir yanıtlar.
+   ===================================================================== */
+const Voice = {
+  stream: null, call: null, remote: null, micOn: true, spkOn: true, joining: false, gen: 0,
+  remoteState: 'off', needsTap: false, ctx: null, meters: [null, null], talking: [false, false], raf: 0,
+
+  async start() {
+    if (this.stream || this.joining || Online.state !== 'playing') return;
+    const md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) {
+      toast(window.isSecureContext === false ? 'Mikrofon için oyunun HTTPS adresinden açılması gerekiyor. Maç sesli sohbet olmadan sürüyor.'
+                                            : 'Bu tarayıcı mikrofon erişimini desteklemiyor. Maç sesli sohbet olmadan sürüyor.', 'bad');
+      return;
+    }
+    const gen = ++this.gen;
+    this.joining = true; this.ensureCtx(); renderNetBar();
+    let stream;
+    try {
+      stream = await md.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    } catch (e) {
+      if (gen !== this.gen) return;
+      this.joining = false; renderNetBar();
+      const n = e && e.name;
+      toast(n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError' ? 'Mikrofon izni verilmedi. Maç sesli sohbet olmadan sürüyor.'
+        : n === 'NotFoundError' || n === 'DevicesNotFoundError' ? 'Mikrofon bulunamadı. Maç sesli sohbet olmadan sürüyor.'
+        : 'Mikrofon açılamadı. Maç sesli sohbet olmadan sürüyor.', 'bad');
+      return;
+    }
+    if (gen !== this.gen || Online.state !== 'playing') { stream.getTracks().forEach(t => t.stop()); if (gen === this.gen) { this.joining = false; renderNetBar(); } return; }
+    this.joining = false; this.stream = stream; this.micOn = true;
+    this.meter(localSide(), stream);
+    Online.send({ type: 'VOICE_STATE', state: 'on' });
+    this.maybeCall();
+    renderNetBar();
+  },
+  maybeCall() {
+    if (Online.role !== 'host' || !this.stream || this.call || this.remoteState === 'off' || !Online.peer || !Online.remoteId) return;
+    let call = null;
+    try { call = Online.peer.call(Online.remoteId, this.stream); } catch (e) { call = null; }
+    if (!call) { toast('Sesli bağlantı kurulamadı. Maç sürüyor.', 'bad'); return; }
+    this.attach(call);
+  },
+  incoming(call) {
+    if (!this.stream || this.call) { try { call.close(); } catch (e) {} return; }
+    try { call.answer(this.stream); } catch (e) { return; }
+    this.attach(call);
+  },
+  attach(call) {
+    this.call = call;
+    call.on('stream', st => { if (this.call === call) this.gotRemote(st); });
+    call.on('close', () => { if (this.call === call) { this.call = null; this.clearRemote(); renderNetBar(); } });
+    call.on('error', () => {
+      if (this.call !== call) return;
+      this.call = null; this.clearRemote(); renderNetBar();
+      toast('Sesli bağlantı koptu. Maç sürüyor.', 'bad');
+    });
+    renderNetBar();
+  },
+  gotRemote(st) {
+    if (this.remote === st) return;
+    this.remote = st;
+    const a = $('#remote-audio');
+    a.srcObject = st; a.muted = !this.spkOn;
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch(() => { this.needsTap = true; renderNetBar(); });
+    this.meter(1 - localSide(), st);
+    renderNetBar();
+  },
+  resumeAudio() {
+    const a = $('#remote-audio');
+    this.needsTap = false;
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch(() => { this.needsTap = true; renderNetBar(); });
+    renderNetBar();
+  },
+  clearRemote() {
+    this.remote = null; this.needsTap = false;
+    const a = document.getElementById('remote-audio');
+    if (a) { try { a.pause(); } catch (e) {} a.srcObject = null; }
+    this.unmeter(1 - localSide());
+  },
+  toggleMic() {
+    if (!this.stream) return;
+    this.micOn = !this.micOn;
+    this.stream.getAudioTracks().forEach(t => { t.enabled = this.micOn; });
+    Online.send({ type: 'VOICE_STATE', state: this.micOn ? 'on' : 'muted' });
+    toast(this.micOn ? 'Mikrofonun açık.' : 'Mikrofonun kapalı.');
+    renderNetBar();
+  },
+  toggleSpk() {
+    this.spkOn = !this.spkOn;
+    const a = $('#remote-audio');
+    if (a) a.muted = !this.spkOn;
+    renderNetBar();
+  },
+  leave() { this.stop(true); toast('Sesli sohbetten ayrıldın. Maç devam ediyor.'); },
+  // Aramayı kapatır ve mikrofonu tamamen serbest bırakır (sekmedeki mikrofon simgesi söner)
+  stop(notify, full) {
+    const had = !!(this.stream || this.call || this.joining);
+    this.gen++; this.joining = false;
+    const call = this.call; this.call = null;
+    try { if (call) call.close(); } catch (e) {}
+    if (this.stream) { this.stream.getTracks().forEach(t => t.stop()); this.stream = null; }
+    this.clearRemote(); this.unmeter(0); this.unmeter(1);
+    this.micOn = true;
+    if (notify && had) Online.send({ type: 'VOICE_STATE', state: 'off' });
+    if (full) { this.remoteState = 'off'; this.spkOn = true; const a = document.getElementById('remote-audio'); if (a) a.muted = false; }
+    renderNetBar();
+  },
+  onRemoteState(state) {
+    if (state !== 'on' && state !== 'muted' && state !== 'off') return;
+    const prev = this.remoteState;
+    this.remoteState = state;
+    if (state === 'off') {
+      if (this.call) { const c = this.call; this.call = null; try { c.close(); } catch (e) {} }
+      this.clearRemote();
+      if (prev !== 'off' && this.stream) toast(`${Online.remoteName} sesli sohbetten ayrıldı.`);
+    } else {
+      if (prev === 'off' && !this.stream && !this.joining) toast(`${Online.remoteName} sesli sohbeti başlattı. Katılmak için “Sesli sohbeti başlat” düğmesine bas.`);
+      this.maybeCall();
+    }
+    renderNetBar();
+  },
+  // Konuşuyor göstergesi: AnalyserNode ile ses seviyesi
+  ensureCtx() {
+    try {
+      if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    } catch (e) { this.ctx = null; }
+  },
+  meter(side, st) {
+    this.unmeter(side);
+    if (!this.ctx) return;
+    try {
+      const src = this.ctx.createMediaStreamSource(st), an = this.ctx.createAnalyser();
+      an.fftSize = 512; an.smoothingTimeConstant = 0.3;
+      src.connect(an);   // hoparlöre bağlanmaz: yankı olmaz
+      this.meters[side] = { src, an, buf: new Uint8Array(an.fftSize), hold: 0 };
+      this.loop();
+    } catch (e) {}
+  },
+  unmeter(side) {
+    const m = this.meters[side];
+    if (m) { try { m.src.disconnect(); } catch (e) {} this.meters[side] = null; }
+    this.setTalking(side, false);
+  },
+  loop() {
+    if (this.raf) return;
+    const tick = () => {
+      this.raf = 0;
+      let any = false;
+      for (let side = 0; side < 2; side++) {
+        const m = this.meters[side];
+        if (!m) continue;
+        any = true;
+        m.an.getByteTimeDomainData(m.buf);
+        let sum = 0;
+        for (let i = 0; i < m.buf.length; i++) { const x = (m.buf[i] - 128) / 128; sum += x * x; }
+        const rms = Math.sqrt(sum / m.buf.length);
+        const silent = side === localSide() ? !this.micOn : this.remoteState === 'muted';
+        if (rms > 0.03 && !silent) m.hold = 12; else if (m.hold > 0) m.hold--;
+        this.setTalking(side, m.hold > 0);
+      }
+      if (any) this.raf = requestAnimationFrame(tick);
+    };
+    this.raf = requestAnimationFrame(tick);
+  },
+  setTalking(side, on) {
+    if (this.talking[side] === on) return;
+    this.talking[side] = on;
+    const el = document.getElementById('pc' + side);
+    if (el && G && G.mode === 'online') el.classList.toggle('talking', on);
+  },
+};
+
+/* ----- oyun ekranının üst çubuğu: bağlantı + oda kodu + sesli sohbet ----- */
+function renderNetBar() {
+  const el = document.getElementById('netbar');
+  if (!el || !G || G.mode !== 'online') return;
+  const ok = Online.state === 'playing' && !G.netLost, side = G.localSide;
+  const you = `<span class="pawn-ico p${side}" aria-hidden="true"></span>Senin piyonun ${side === 0 ? 'sarı' : 'mavi'}, hedefin ${side === 0 ? 'üst kenar (9. satır)' : 'alt kenar (1. satır)'}`;
+  const rs = Voice.remoteState === 'on' ? 'Rakip sesli sohbette' : Voice.remoteState === 'muted' ? 'Rakip mikrofonunu kapattı' : 'Rakip sesli sohbette değil';
+  let voice = '';
+  if (ok) {
+    if (Voice.stream) {
+      const linked = Voice.call && Voice.remote;
+      voice = `
+        <button class="btn ${Voice.micOn ? 'on' : 'off'}" data-v="mic" aria-pressed="${!Voice.micOn}" title="${Voice.micOn ? 'Mikrofonu sustur' : 'Mikrofonu aç'} (M)">${Voice.micOn ? ICON.mic : ICON.micOff}<span class="t">${Voice.micOn ? 'Mikrofon açık' : 'Mikrofon kapalı'}</span></button>
+        <button class="btn ${Voice.spkOn ? '' : 'off'}" data-v="spk" aria-pressed="${!Voice.spkOn}" title="${Voice.spkOn ? 'Rakibin sesini kapat' : 'Rakibin sesini aç'}">${Voice.spkOn ? ICON.soundOn : ICON.soundOff}<span class="t">${Voice.spkOn ? 'Rakibin sesi açık' : 'Rakibin sesi kapalı'}</span></button>
+        ${Voice.needsTap ? '<button class="btn primary" data-v="play">Rakibin sesini başlat</button>' : ''}
+        <button class="btn" data-v="leave" title="Sesli sohbetten ayrıl">${ICON.hangup}<span class="t">Ayrıl</span></button>
+        <span class="nb-note">${linked ? (Voice.remoteState === 'muted' ? 'Rakip mikrofonunu kapattı' : 'Sesli sohbet bağlı') : Voice.remoteState === 'off' ? 'Rakibin katılması bekleniyor' : 'Ses bağlanıyor…'}</span>`;
+    } else {
+      voice = `<span class="nb-note">${rs}</span>
+        <button class="btn${Voice.remoteState !== 'off' ? ' on' : ''}" data-v="start"${Voice.joining ? ' disabled' : ''}>${ICON.mic}${Voice.joining ? 'Mikrofon açılıyor…' : 'Sesli sohbeti başlat'}</button>`;
+    }
+  }
+  el.innerHTML = `
+    <div class="nb-conn"><span class="nb-dot${ok ? '' : ' bad'}" aria-hidden="true"></span><b>${ok ? 'Bağlı' : 'Bağlantı kesildi'}</b><span class="nb-room">Oda <b>${esc(Online.code || (G.cfg && G.cfg.code) || '')}</b></span></div>
+    <div class="nb-you">${you}</div>
+    <div class="nb-voice">${voice}</div>`;
+}
+function onNetbarClick(e) {
+  const b = e.target.closest('[data-v]');
+  if (!b || b.disabled) return;
+  const v = b.dataset.v;
+  if (v === 'start') Voice.start();
+  else if (v === 'mic') Voice.toggleMic();
+  else if (v === 'spk') Voice.toggleSpk();
+  else if (v === 'leave') Voice.leave();
+  else if (v === 'play') Voice.resumeAudio();
+}
+
+/* ---------- nasıl oynanır ---------- */
+function openHowto() {
+  const jump = miniBoard(3, { pawns: [[7, 0], [4, 1]], targets: [1] });
+  const diag = miniBoard(3, { pawns: [[7, 0], [4, 1]], walls: [[0, 0, 0]], targets: [3, 5] });
+  Modal.open({
+    title: 'Nasıl oynanır?', wide: true, body: `
+    <div class="howto">
+      <section><h3>Amaç</h3><p>Piyonunu karşı kenardaki herhangi bir kareye ilk ulaştıran kazanır. Alttaki oyuncu en üst satıra, üstteki oyuncu en alt satıra gider. Hedef satırlar tahtada oyuncunun rengiyle hafifçe boyalıdır.</p></section>
+      <section><h3>Sıran gelince</h3><p>İki seçeneğin var: piyonunu bir kare yukarı, aşağı, sola ya da sağa oynat veya bir duvar koy. Her oyuncunun 10 duvarı vardır. Piyonlar duvarın içinden geçemez.</p></section>
+      <section class="with-fig">
+        <div><h3>Yüz yüze gelince</h3><p>Rakip hemen yanındaysa ve arada duvar yoksa üzerinden atlayıp arkasındaki kareye geçersin. Rakibin arkasında duvar ya da tahta kenarı varsa onun sağına veya soluna çapraz geçebilirsin.</p></div>
+        <figure>${jump}<figcaption>Düz atlama</figcaption></figure>
+        <figure>${diag}<figcaption>Arkası kapalı: çapraz</figcaption></figure>
+      </section>
+      <section><h3>Duvar kuralları</h3><ul>
+        <li>Her duvar iki kare uzunluğundadır ve karelerin arasındaki oluklara yatay ya da dikey konur.</li>
+        <li>Duvarlar üst üste binemez, kısmen çakışamaz ve artı (+) şeklinde kesişemez.</li>
+        <li>Hiçbir oyuncunun yolu tamamen kapatılamaz. Kendi yolun da dahil, her iki oyuncunun hedefe en az bir yolu açık kalmalıdır.</li>
+      </ul></section>
+      <section><h3>Kontroller</h3><ul>
+        <li><b>Piyon</b> modunda vurgulanan karelere tıkla. Atlama ve çapraz geçiş kareleri de vurgulanır.</li>
+        <li><b>Duvar</b> modunda fareyi oluklarda gezdir. Yeşil önizleme geçerli, kırmızı geçersiz konumdur. Tıklayınca duvar yerleşir.</li>
+        <li><kbd>R</kbd> ya da sağ tık duvarın yönünü çevirir. <kbd>Boşluk</kbd> piyon ve duvar modu arasında geçiş yapar, <kbd>Esc</kbd> piyon moduna döner.</li>
+        <li>Dokunmatik ekranda önce oluğa dokunarak önizle, aynı yere tekrar dokunarak yerleştir.</li>
+      </ul></section>
+      <section><h3>Çevrimiçi oyun ve sesli sohbet</h3><p>Lobide “Oda oluştur” 6 haneli bir kod verir. Arkadaşın “Odaya katıl” deyip bu kodu girince maç başlar. Odayı kuran alttan (sarı), katılan üstten (mavi) oynar; tahta ikiniz için de aynı görünür. Sıra rakipteyken tahta kilitlidir. Maç sırasında üst çubuktaki “Sesli sohbeti başlat” ile konuşabilirsiniz. Mikrofon izni vermezsen oyun sessiz sürer. <kbd>M</kbd> mikrofonu susturur.</p></section>
+      <section><h3>Hamle geçmişi</h3><p>Sütunlar soldan sağa a–i, satırlar alttan üste 1–9 diye yazılır. Duvarlar, sol üst köşelerindeki kareyle kaydedilir; örneğin “Yatay duvar d5”. Duvarların ortasındaki renkli nokta duvarı kimin koyduğunu gösterir.</p></section>
+    </div>`,
+  });
+}
+
+/* ---------- genel olaylar ---------- */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && Modal.isOpen) { const t = Modal.top(); if (t && t.dismissable) t.close(); return; }
+  if (Modal.isOpen || App.view !== 'game' || !G) return;
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'r' || e.key === 'R') { e.preventDefault(); if (canAct()) rotate(); }
+  else if (e.key === ' ' || e.code === 'Space') {
+    e.preventDefault();
+    if (tag === 'BUTTON') e.target.blur();
+    if (canAct()) setMode(G.inputMode === 'pawn' ? 'wall' : 'pawn');
+  } else if (e.key === 'Escape') { if (canAct() && G.inputMode === 'wall') setMode('pawn'); }
+  else if ((e.key === 'm' || e.key === 'M') && G.mode === 'online' && Voice.stream) { e.preventDefault(); Voice.toggleMic(); }
+});
+window.addEventListener('pagehide', () => { if (Online.conn) Online.send({ type: 'LEAVE' }); });
+$('#btn-howto').addEventListener('click', openHowto);
+$('#btn-sound').addEventListener('click', () => {
+  const st = Store.data.settings;
+  st.sound = !st.sound; Store.save(); renderHeader();
+  if (st.sound) Sound.click();
+});
+$('#user-slot').addEventListener('click', e => {
+  if (e.target.closest('#btn-switch')) { Store.data.current = null; Store.save(); setView('login'); }
+});
+
+document.body.classList.toggle('touch', !!TOUCH);
+Store.load();
+setView(currentProfile() ? 'lobby' : 'login');
+</script>
+</body>
+</html>
