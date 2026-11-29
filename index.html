@@ -313,6 +313,7 @@ body.touch .keys{display:none}
 .code-input{font-size:22px !important;letter-spacing:.3em;text-align:center;font-variant-numeric:tabular-nums}
 .on-status{min-height:22px;margin:12px 0 0 !important;font-size:14.5px;color:var(--ink-2)}
 .on-status.bad{color:#f4a196}
+.on-note{display:block;margin-top:6px;color:#f4a196;font-size:13.5px}
 .spin{display:inline-block;width:14px;height:14px;margin-right:9px;border-radius:50%;border:2px solid var(--line-2);border-top-color:var(--p0);vertical-align:-2px;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .netbar{grid-column:1 / -1;justify-self:stretch;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px 12px 8px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:14px}
@@ -1713,6 +1714,7 @@ function leaveGame() {
    ===================================================================== */
 const PEERJS_URL = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const NET_PROTO = 1;
+const P2P_NOTICE = 'Son katılma denemesinde doğrudan bağlantı kurulamadı. Ağınız eşler arası bağlantıyı engelliyor olabilir (okul ya da iş Wi-Fi’ı gibi); birinizin mobil veriye geçmesi genelde çözer. Oda açık, arkadaşın tekrar deneyebilir.';
 const NET_ERR = 'Bağlantı sunucusuna ulaşılamadı. İnternet bağlantını kontrol et ve oyunu HTTPS adresinden (ör. GitHub Pages) açtığından emin ol.';
 let peerLibPromise = null;
 function loadPeerJS() {
@@ -1735,7 +1737,7 @@ const Online = {
   token: 0, peer: null, conn: null, role: null, code: '', remoteId: '', remoteName: '',
   state: 'idle',            // idle | loading | waiting | connecting | playing | lost | error
   error: '', started: false, leaving: false, match: 1, rematch: null, helloSent: false,
-  lastSeen: 0, hbTimer: 0, joinTimer: 0, modal: null, lostModal: null,
+  lastSeen: 0, hbTimer: 0, joinTimer: 0, hostTimer: 0, notice: '', modal: null, lostModal: null,
 
   active() { return this.state !== 'idle'; },
   send(msg) {
@@ -1746,7 +1748,7 @@ const Online = {
   // Bağlantıyı ve sesi kapatır; ekranda gösterilecek bilgiler (oda kodu, rakip adı) kalır.
   teardown() {
     this.token++;
-    clearInterval(this.hbTimer); clearTimeout(this.joinTimer);
+    clearInterval(this.hbTimer); clearTimeout(this.joinTimer); clearTimeout(this.hostTimer);
     Voice.stop(false, true);
     const conn = this.conn, peer = this.peer;
     this.conn = null; this.peer = null;
@@ -1756,7 +1758,7 @@ const Online = {
   reset() {
     this.teardown();
     Object.assign(this, { role: null, code: '', remoteId: '', remoteName: '', state: 'idle', error: '', started: false,
-                          leaving: false, match: 1, rematch: null, helloSent: false, lostModal: null });
+                          leaving: false, match: 1, rematch: null, helloSent: false, lostModal: null, notice: '' });
   },
   // Rakibe haber verip odadan çık (LEAVE paketinin gitmesi için kapatma kısa süre ertelenir)
   leave() {
@@ -1814,8 +1816,18 @@ const Online = {
       });
       return;
     }
-    this.state = 'connecting'; this.ui();
-    this.wire(conn, this.token);
+    this.state = 'connecting'; this.notice = ''; this.ui();
+    const token = this.token;
+    this.wire(conn, token);
+    clearTimeout(this.hostTimer);
+    this.hostTimer = setTimeout(() => {   // ağ doğrudan bağlantıyı engelliyorsa sonsuza dek "bağlanıyor"da kalma
+      if (token !== this.token || this.started || this.conn !== conn) return;
+      this.conn = null;
+      try { conn.close(); } catch (e) {}
+      this.state = 'waiting'; this.helloSent = false;
+      this.notice = P2P_NOTICE;
+      this.ui();
+    }, 20000);
   },
 
   /* ----- odaya katıl (misafir, 2. oyuncu) ----- */
@@ -1837,7 +1849,7 @@ const Online = {
       const conn = peer.connect(this.PREFIX + code, { reliable: true, serialization: 'json', metadata: { v: NET_PROTO } });
       this.wire(conn, token);
       this.joinTimer = setTimeout(() => {
-        if (token === this.token && !this.started) this.fail('Bağlantı kurulamadı. Kodun doğru olduğundan ve arkadaşının oda ekranında beklediğinden emin ol.');
+        if (token === this.token && !this.started) this.fail('Arkadaşının odası bulundu ama doğrudan bağlantı kurulamadı. Ağınız eşler arası bağlantıyı engelliyor olabilir (okul ya da iş Wi-Fi’ı gibi). Birinizin mobil veriye geçmesi genelde çözer.');
       }, 20000);
     });
     peer.on('call', call => { if (token === this.token) Voice.incoming(call); else { try { call.close(); } catch (e) {} } });
@@ -1891,7 +1903,7 @@ const Online = {
     }
     this.remoteName = normName(d.name) || 'Rakip';
     this.started = true; this.state = 'playing'; this.match = 1; this.rematch = null;
-    clearTimeout(this.joinTimer);
+    clearTimeout(this.joinTimer); clearTimeout(this.hostTimer); this.notice = '';
     this.startHeartbeat();
     if (this.modal) { const m = this.modal; this.modal = null; m.close(); }
     Sound.click();
@@ -1941,7 +1953,9 @@ const Online = {
     if (this.leaving || this.state === 'idle' || this.state === 'lost' || this.state === 'error') return;
     if (!this.started) {
       if (this.role === 'host' && this.peer && !this.peer.destroyed && reason !== 'left') {   // katılmak üzere olan misafir koptu: beklemeye dön
-        this.conn = null; this.state = 'waiting'; this.ui(); return;
+        clearTimeout(this.hostTimer);
+        if (!this.helloSent) this.notice = P2P_NOTICE;   // kanal hiç açılamadan kapandı
+        this.conn = null; this.state = 'waiting'; this.helloSent = false; this.ui(); return;
       }
       this.fail('Bağlantı koptu. Tekrar dene.');
       return;
@@ -2027,7 +2041,7 @@ const Online = {
       $('#on-copy', W).disabled = !(this.code && live);
       $('#on-retry', W).hidden = this.state !== 'error';
       st.innerHTML = this.state === 'loading' ? spin + 'Bağlantı sunucusuna bağlanılıyor…'
-        : this.state === 'waiting' ? spin + 'Arkadaşının katılması bekleniyor…'
+        : this.state === 'waiting' ? spin + 'Arkadaşının katılması bekleniyor…' + (this.notice ? `<br><span class="on-note">${esc(this.notice)}</span>` : '')
         : this.state === 'connecting' ? spin + 'Arkadaşın bağlanıyor…'
         : this.state === 'error' ? esc(this.error) : '';
     } else {
