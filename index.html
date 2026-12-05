@@ -903,21 +903,34 @@ function KoridorEngine() {
     if (m != null) return m;
     return anyLegalWall(s, p);
   }
-  // KOLAY: çoğunlukla en kısa yol, arada rastgele duvar ya da rastgele adım
+  // Sonuç belli mi? (duvarı kalmayan taraf rakibini yavaşlatamaz; sıra p'de)
+  function raceDecided(s, p) {
+    const q = 1 - p, dp = dist(s, s.pos[p], GOAL[p]), dq = dist(s, s.pos[q], GOAL[q]);
+    return (s.walls[q] === 0 && dp <= dq) || (s.walls[p] === 0 && dq < dp);
+  }
+  // Hedeften uzaklaştırmayan, en fazla bir adım kaybettiren piyon hamleleri (insanca bir hata)
+  function plausiblePawn(s, p) {
+    const pm = pawnMoves(s, p), goal = GOAL[p], dp0 = dist(s, s.pos[p], goal);
+    const ok = pm.filter(m => { const d = dist(s, m, goal); return d >= 0 && d <= dp0 && Math.abs(ROW[m] - goal) <= Math.abs(ROW[s.pos[p]] - goal); });
+    return ok.length ? pick(ok) : bestPawn(s, p);
+  }
+  // KOLAY: çoğunlukla en kısa yol, arada rastgele (ama işe yarayan) duvar ya da kararsız bir adım
   function easyMove(s, p) {
     const pm = pawnMoves(s, p), r = Math.random();
+    if (raceDecided(s, p) && pm.length) return bestPawn(s, p);      // sonuç belliyse düz koş
     if (s.walls[p] > 0 && (r < 0.2 || !pm.length)) {
-      const ws = scoredWalls(s, p, false).filter(w => w.gainOpp >= 0);
+      const ws = scoredWalls(s, p, false).filter(w => w.gainOpp >= 1 && w.lossMe < w.gainOpp);
       if (ws.length) return pick(ws).m;
     }
-    if (pm.length && r > 0.8) return pick(pm);
+    if (pm.length && r > 0.8 && dist(s, s.pos[p], GOAL[p]) > 2) return plausiblePawn(s, p);
     return bestPawn(s, p);
   }
   // ORTA: en kısa yolu izler; rakip öne geçince ya da hedefe yaklaşınca yolunu uzatan duvar koyar
   function mediumMove(s, p) {
     const q = 1 - p;
     const dp = dist(s, s.pos[p], GOAL[p]), dq = dist(s, s.pos[q], GOAL[q]);
-    if (s.walls[p] > 0 && (dq <= 3 || dq < dp - 1) && Math.random() < 0.9) {
+    const sureWin = s.walls[q] === 0 && dp <= dq;                     // rakip bizi durduramaz: duvar gereksiz
+    if (s.walls[p] > 0 && !sureWin && (dq <= 3 || dq < dp - 1) && Math.random() < 0.9) {
       const ws = scoredWalls(s, p, false);
       let best = null;
       for (const w of ws) {
@@ -927,6 +940,22 @@ function KoridorEngine() {
       if (best) return best.m;
     }
     return bestPawn(s, p);
+  }
+  // Kesin (ya da neredeyse kesin) sonuç puanı mı? Bu bölgede gürültü ve tekrar cezası uygulanmaz,
+  // yoksa küçük bir rastgelelik bile daha hızlı kazanan / kaybı geciktiren hamlenin önüne geçebilir.
+  const decisive = v => v > NEAR - 10000 || v < -(NEAR - 10000);
+  const LOSING = 400;                  // bu kadar gerideyse (≈4 adım) "açıkça kaybediyor" sayılır
+  // Puanları eşit kesin-sonuçlu hamleler arasında insan gözüyle en mantıklısı:
+  // rakibin yolunu gerçekten uzatan duvar > kendi en kısa yolunda ilerlemek > diğerleri.
+  // İşe yaramayan duvar ve hedeften uzaklaşan adım en sona kalır.
+  function sensible(s, p, m) {
+    const q = 1 - p, dp0 = dist(s, s.pos[p], GOAL[p]), dq0 = dist(s, s.pos[q], GOAL[q]);
+    const u = make(s, m);
+    const dp = ROW[s.pos[p]] === GOAL[p] ? 0 : dist(s, s.pos[p], GOAL[p]), dq = dist(s, s.pos[q], GOAL[q]);
+    unmake(s, m, u);
+    let h = (dq - dq0) * 30 - (dp - dp0) * 20;
+    if (m >= WALL_BASE) { h -= 15; if (dq <= dq0) h -= 200; }
+    return h + Math.random() * 0.5;
   }
   // Gidip gelmeyi önlemek için: son ziyaret edilen karelere dönen piyon hamlesine ceza
   function repeatPenalty(recent, m) {
@@ -966,20 +995,46 @@ function KoridorEngine() {
       return bestV;
     }
 
+    // küçük gürültü: aynı konumda hep aynı oyun olmasın (yalnızca sonucu belli olmayan konumlarda)
+    // Üslup cezası: bot açıkça kaybederken hedeften uzaklaşan adımlar cezalandırılır. Böyle konumlarda
+    // birkaç puanlık "kaybı azaltma" uğruna geri yürümek işe yaramaz, yalnızca saçma görünür.
+    // Yakın oyunlarda ceza yoktur; orada geri adım bazen gerçekten gereken bir taktiktir.
+    const dpRoot = dist(s, s.pos[p], GOAL[p]);
+    const noise = new Map(), style = new Map();
+    for (const m of rootMoves) {
+      noise.set(m, repeatPenalty(recent, m) + Math.random() * 4);
+      let st = 0;
+      if (m < WALL_BASE) { const d = dist(s, m, GOAL[p]); if (d > dpRoot) st = 70 * (d - dpRoot); }
+      style.set(m, st);
+    }
+    let losing = evaluate(s, p) < -LOSING;
     for (let depth = 1; depth <= maxDepth; depth++) {
-      let alpha = -Infinity, iterBest = null, iterScore = -Infinity;
-      const scores = new Map();
+      let alpha = -Infinity, iterBest = null, iterScore = -Infinity, iterRaw = 0;
+      const scores = new Map(), raws = new Map();
       for (const m of rootMoves) {
-        const pen = repeatPenalty(recent, m) + Math.random() * 4;   // küçük gürültü: aynı konumda hep aynı oyun olmasın
+        const pen = noise.get(m) + (losing ? style.get(m) : 0);
         const u = make(s, m);
-        const v = -nm(depth - 1, -Infinity, -(alpha + pen), 1) - pen;
+        // Kesin sonuç bölgesinde pencere alpha-1: eşit puanlı hamlelerin değeri kesin çıksın (eşitlik ayırt edilebilsin)
+        const thr = alpha === -Infinity ? -Infinity : decisive(alpha) ? alpha - 1 : alpha + pen;
+        const raw = -nm(depth - 1, -Infinity, -thr, 1);
         unmake(s, m, u);
         if (stop) break;
-        scores.set(m, v);
-        if (v > iterScore) { iterScore = v; iterBest = m; }
+        const v = decisive(raw) ? raw : raw - pen;
+        scores.set(m, v); raws.set(m, raw);
+        if (v > iterScore) { iterScore = v; iterBest = m; iterRaw = raw; }
         if (v > alpha) alpha = v;
       }
+      // Sonuç kesinse (kazanç ya da kayıp), aynı puanlı hamleler arasından en mantıklı görüneni seç
+      if (iterBest !== null && decisive(iterRaw)) {
+        let bh = -Infinity;
+        for (const [m, raw] of raws) {
+          if (raw !== iterRaw) continue;
+          const h = sensible(s, p, m);
+          if (h > bh) { bh = h; iterBest = m; }
+        }
+      }
       if (iterBest !== null) { best = iterBest; bestScore = iterScore; }
+      losing = !decisive(bestScore) && bestScore < -LOSING;
       if (stop) break;
       reached = depth;
       rootMoves.sort((a, b) => (scores.has(b) ? scores.get(b) : -Infinity) - (scores.has(a) ? scores.get(a) : -Infinity));
@@ -1001,6 +1056,12 @@ function KoridorEngine() {
     else if (level === 'orta') res = { move: mediumMove(s, p) };
     else if (level === 'zor') res = searchBest(s, 600, 2, opts.recent);   // ZOR: 2 katman (kendi hamlem + rakibin en iyi cevabı)
     else res = searchBest(s, opts.timeMs || 2000, opts.maxDepth || 8, opts.recent);
+    // Duvarı kalmamış ve arama kaybı doğruluyorsa: kaybı bir iki hamle geciktirmek için geri ya da yana
+    // gitmek saçma görünür. Onurlu yol: en kısa yoldan hedefe koşmak.
+    if (res.score != null && res.score < -(NEAR - 10000) && s.walls[p] === 0) {
+      const bp = bestPawn(s, p);
+      if (bp != null) res.move = bp;
+    }
     if (res.move == null || !isLegal(s, res.move)) res.move = fallback(s, p);
     res.ms = Math.round(clock() - t0); res.level = level;
     return res;
